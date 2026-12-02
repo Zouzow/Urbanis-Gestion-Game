@@ -1,3 +1,0 @@
-sqlut
-test2
-test3
