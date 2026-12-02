@@ -160,33 +160,58 @@ Pour le moment on n'en ajoute pas plus pour que ca soit pas trop le bordel
 (on pourra la modifier un peu pendant l'implémentation mais on garde en gros cette idée )
 
 
-src/main/java/com/urbanis/
-├── model/                        <-- 100% Java pur (Testable sans interface graphique)
-│   ├── observer/                 <-- Patron Observer (exactement comme dans le cours)
-│   │   ├── Observable.java
-│   │   └── Observer.java
-│   ├── grid/                     <-- Gestion de la carte et des 3 couches
-│   │   ├── GameMap.java
-│   │   ├── Tile.java
-│   │   └── GroundType.java       (Enum : WATER, LAND)
-│   ├── entity/                   <-- Hiérarchie POO & Patron Prototype
-│   │   ├── Prototype.java        (Interface clone())
-│   │   ├── Constructible.java    (Classe abstraite commune couches 1 et 2)
-│   │   ├── Layer1Element.java    (Béton, Pont)
-│   │   ├── Layer2Element.java    (Bâtiment, Champ, Route)
-│   │   └── GoldProducer.java     (Interface pour les bâtiments rentables)
-│   ├── factory/                  <-- Patron Hybride Pluggable Factory
-│   │   └── ConstructionFactory.java
-│   └── GameModel.java            <-- Cœur du modèle (Or, boucle de revenus, actions)
+Urbanis-Gestion-Game/
+├── assets/                       <-- Ressources (Cartes .tmx, tilesets .tsx, images .png)
+│   ├── maps/
+│   │   └── default_map.tmx
+│   └── tilesets/
+│       └── urbanis_tileset.tsx   <-- Contient les propriétés personnalisées des bâtiments
 │
-├── loader/                       <-- Lecture des fichiers Tiled (JSON / TMX)
-│   └── TiledMapLoader.java       <-- Lit les tuiles et enregistre les prototypes dans la Factory
+├── core/src/main/java/com/urbanis/
+│   ├── model/                    <-- 100 % Java pur (ZÉRO import LibGDX)
+│   │   ├── observer/             <-- Patron Observer
+│   │   │   ├── GameObserver.java
+│   │   │   └── GameObservable.java
+│   │   ├── grid/                 <-- Carte et règles de validation des 3 couches
+│   │   │   ├── GameMap.java      <-- Grille 2D de Tile + recherche des bâtiments actifs
+│   │   │   ├── Tile.java         <-- Contient Couche 0, Couche 1, Couche 2 + canBuild() / canDestroy()
+│   │   │   └── GroundType.java   <-- Enum : WATER, LAND
+│   │   ├── entity/               <-- Hiérarchie POO & Patron Prototype
+│   │   │   ├── Prototype.java    <-- Interface : Constructible clone()
+│   │   │   ├── Constructible.java<-- Classe abstraite (id, nom, coût, couche cible, prérequis)
+│   │   │   ├── Layer1Element.java<-- Béton, Pont (implémente Constructible)
+│   │   │   ├── Layer2Element.java<-- Route, Champ (implémente Constructible)
+│   │   │   ├── GoldProducer.java <-- Interface : int getGoldPerTurn()
+│   │   │   └── ProducerBuilding.java <-- Hérite de Layer2Element + implémente GoldProducer
+│   │   ├── factory/              <-- Patron Pluggable Factory
+│   │   │   └── ConstructionFactory.java <-- Map<String, Constructible> + méthode create(String id)
+│   │   └── GameModel.java        <-- Or, timer de revenus, construct(x, y, id), destroyTopLayer(x, y)
+│   │
+│   ├── loader/                   <-- Pont entre Tiled et le jeu (Utilise LibGDX)
+│   │   ├── TiledMapLoader.java   <-- Parse le .tmx / .tsx et extrait données + textures
+│   │   └── MapLoadResult.java    <-- DTO renvoyant : GameMap + Prototypes + Map<String, TextureRegion>
+│   │
+│   ├── view/                     <-- Rendu graphique (Implémente GameObserver)
+│   │   ├── IsometricMapView.java <-- Affiche les 3 couches via le dictionnaire de TextureRegion
+│   │   └── HudView.java          <-- Affiche l'or, le menu de construction dynamique et les alertes
+│   │
+│   ├── controller/               <-- Entrées utilisateur
+│   │   └── GameController.java   <-- Clic souris -> coordonnées grille (x, y) -> appelle GameModel
+│   │
+│   └── UrbanisGame.java          <-- Point d'entrée : lance le Loader et connecte MVC
 │
-├── view/                         <-- Rendu LibGDX (Implémente Observer)
-│   ├── IsometricMapView.java     <-- Dessine les 3 couches de tuiles
-│   └── HudView.java              <-- Affiche l'or, les boutons de construction et les erreurs
-│
-├── controller/                   <-- Interactions utilisateur
-│   └── GameController.java       <-- Convertit les clics souris en coordonnées (x, y) et pilote le Modèle
-│
-└── UrbanisGame.java              <-- Point d'entrée LibGDX (Assemble MVC)
+├── lwjgl3/                       <-- Lanceur Desktop généré par gdx-liftoff
+├── run.bat                       <-- Script de lancement rapide Windows (exigé dans le sujet)
+├── run.sh                        <-- Script de lancement rapide Linux/Mac (exigé dans le sujet)
+├── GUIDE_TILED.md                <-- Mode d'emploi pour que le prof crée sa propre carte
+└── README.md                     <-- Documentation générale, architecture et membres du groupe
+
+
+#       2 détails a prendre en compte :
+Éviter les instanceof dans Tile.placeConstructible(...) :
+ Pour que Tile sache s'il doit ranger un Constructible dans son attribut layer1 ou layer2, utilisez le polymorphisme plutôt qu'un if (c instanceof Layer1Element) :
+ Soit chaque sous-classe implémente une méthode public abstract void placeOn(Tile tile); (Layer1Element appelle tile.setLayer1(this), Layer2Element appelle tile.setLayer2(this)).
+ 
+ La règle de création dans TiledMapLoader : Documentez clairement dans GUIDE_TILED.md comment le loader choisit quelle classe instancier lors de la lecture du .tsx :   Si layer == 1 -> new Layer1Element(...)
+ Si layer == 2 et goldPerTurn > 0 -> new ProducerBuilding(...)
+ Si layer == 2 et goldPerTurn == 0 -> new Layer2Element(...)
