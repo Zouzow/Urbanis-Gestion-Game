@@ -154,3 +154,39 @@ Utilisation concrète : Le GameModel (sujet observé) maintient une liste d'obse
 
 
 Pour le moment on n'en ajoute pas plus pour que ca soit pas trop le bordel 
+
+
+## L'architecture de départ
+(on pourra la modifier un peu pendant l'implémentation mais on garde en gros cette idée )
+
+
+src/main/java/com/urbanis/
+├── model/                        <-- 100% Java pur (Testable sans interface graphique)
+│   ├── observer/                 <-- Patron Observer (exactement comme dans le cours)
+│   │   ├── Observable.java
+│   │   └── Observer.java
+│   ├── grid/                     <-- Gestion de la carte et des 3 couches
+│   │   ├── GameMap.java
+│   │   ├── Tile.java
+│   │   └── GroundType.java       (Enum : WATER, LAND)
+│   ├── entity/                   <-- Hiérarchie POO & Patron Prototype
+│   │   ├── Prototype.java        (Interface clone())
+│   │   ├── Constructible.java    (Classe abstraite commune couches 1 et 2)
+│   │   ├── Layer1Element.java    (Béton, Pont)
+│   │   ├── Layer2Element.java    (Bâtiment, Champ, Route)
+│   │   └── GoldProducer.java     (Interface pour les bâtiments rentables)
+│   ├── factory/                  <-- Patron Hybride Pluggable Factory
+│   │   └── ConstructionFactory.java
+│   └── GameModel.java            <-- Cœur du modèle (Or, boucle de revenus, actions)
+│
+├── loader/                       <-- Lecture des fichiers Tiled (JSON / TMX)
+│   └── TiledMapLoader.java       <-- Lit les tuiles et enregistre les prototypes dans la Factory
+│
+├── view/                         <-- Rendu LibGDX (Implémente Observer)
+│   ├── IsometricMapView.java     <-- Dessine les 3 couches de tuiles
+│   └── HudView.java              <-- Affiche l'or, les boutons de construction et les erreurs
+│
+├── controller/                   <-- Interactions utilisateur
+│   └── GameController.java       <-- Convertit les clics souris en coordonnées (x, y) et pilote le Modèle
+│
+└── UrbanisGame.java              <-- Point d'entrée LibGDX (Assemble MVC)
