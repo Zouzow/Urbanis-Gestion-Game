@@ -111,11 +111,13 @@ L'objectif est de faire un moteur de jeu de gestion en utilisant Tiled. ce que l
 
     * `Terre` + `Béton` : on peut faire un `Bâtiment` ou `Route`.
 
-    * `Terre` + `Vide` : on peut faire un `Champ`.
+    * `Terre` + `Vide` : on peut faire un `Béton` (couche 1) ou un `Champ` (couche 2).
 
     * `Eau` + `Pont` : on peut faire un `Bâtiments marins` ou `Route`.
 
-    * `Eau` + `Vide` : on peut faire un `Pont`.
+    * `Eau` + `Vide` : on peut faire un `Pont` (couche 1).
+
+    * Si la couche 2 est occupée, on ne peut rien construire (ni route ni béton sur un champ, par exemple) : il faut d'abord la détruire.
 
 * Il y aura Une ressource ca sera des golds
 
@@ -182,8 +184,7 @@ Urbanis-Gestion-Game/
 │   │   │   └── GameObservable.java
 │   │   ├── grid/                 <-- Carte et règles de validation des 3 couches
 │   │   │   ├── GameMap.java      <-- Grille 2D de Tile + recherche des bâtiments actifs
-│   │   │   ├── Tile.java         <-- Contient Couche 0, Couche 1, Couche 2 + canBuild() / canDestroy()
-│   │   │   └── GroundType.java   <-- Enum : WATER, LAND
+│   │   │   └── Tile.java         <-- Contient Couche 0, Couche 1, Couche 2 + canBuild() / canDestroy()
 │   │   ├── entity/               <-- Hiérarchie POO & Patron Prototype (4 fichiers)
 │   │   │   ├── PlaceableElement.java <-- Classe abstraite (Cloneable) : id, price, targetLayer, requiredGround, requiredInfra, getIncome() = 0 par défaut
 │   │   │   ├── Infrastructure.java   <-- Couche 1 (Béton, Pont), requiredInfra = "EMPTY"
@@ -221,3 +222,14 @@ Soit chaque sous-classe implémente une méthode public abstract void placeOn(Ti
 La règle de création dans TiledMapLoader : Documentez clairement dans GUIDE_TILED.md comment le loader choisit quelle classe instancier lors de la lecture du .tsx :   Si layer == 1 -> new Infrastructure(...)
 Si layer == 2 et income > 0 -> new IncomeElement(...)
 Si layer == 2 et income == 0 -> new NonIncomeElement(...)
+
+# Décisions prises
+
+* Le projet est en **Java 21**.
+* Tout le code est en anglais, Javadoc comprise.
+* **Pas d'enum ni de `static`** (le prof trouve qu'ils cassent l'intérêt de la POO). Seule exception : le `main` du lanceur LibGDX.
+* Le sol est un `String` (`"LAND"`, `"WATER"`) venant de Tiled. Le loader vérifie que chaque sol demandé existe dans la carte.
+* Un seul couple `requiredGround` / `requiredInfra` par élément : une route sur terre et une route sur pont sont deux prototypes (deux textures dans Tiled).
+* `PlaceableElement` vérifie elle-même ses règles avec `canBePlacedOn(String ground, String infraId)`. `Tile` vérifie seulement que la couche visée est libre.
+* `construct` renvoie un `boolean`. Le HUD trouve la raison d'un refus avec `canAfford(id)`, `canBuildAt(x, y, id)` et `isInside(x, y)`.
+* Chaque modification du projet est notée dans la section « Suivi des modifications » de `Compte_Rendu.md`.
