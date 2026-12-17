@@ -180,25 +180,25 @@ Urbanis-Gestion-Game/
 ├── core/src/main/java/com/urbanis/
 │   ├── model/                    <-- 100 % Java pur (ZÉRO import LibGDX)
 │   │   ├── observer/             <-- Patron Observer
-│   │   │   ├── GameObserver.java
-│   │   │   └── GameObservable.java
+│   │   │   ├── Observer.java
+│   │   │   └── Observable.java
 │   │   ├── grid/                 <-- Carte et règles de validation des 3 couches
-│   │   │   ├── GameMap.java      <-- Grille 2D de Tile + recherche des bâtiments actifs
-│   │   │   └── Tile.java         <-- Contient Couche 0, Couche 1, Couche 2 + canBuild() / canDestroy()
+│   │   │   ├── GameMap.java      <-- Grille 2D de Tile + revenu total de la carte
+│   │   │   └── Tile.java         <-- Sol (String) + tableau des couches 1 et 2 : canPlace(), place(), destroyTopLayer(), getIncome()
 │   │   ├── entity/               <-- Hiérarchie POO & Patron Prototype (4 fichiers)
 │   │   │   ├── PlaceableElement.java <-- Classe abstraite (Cloneable) : id, price, targetLayer, requiredGround, requiredInfra, getIncome() = 0 par défaut
 │   │   │   ├── Infrastructure.java   <-- Couche 1 (Béton, Pont), requiredInfra = "EMPTY"
 │   │   │   ├── IncomeElement.java    <-- Couche 2 (Ferme, Maison, Port), redéfinit getIncome()
 │   │   │   └── NonIncomeElement.java <-- Couche 2 (Route, Champ, Statue), revenu = 0
 │   │   ├── factory/              <-- Patron Pluggable Factory
-│   │   │   └── PluggableFactory.java <-- Map<String, PlaceableElement> + méthode create(String id)
+│   │   │   └── PluggableFactory.java <-- Map<String, PlaceableElement> + méthode build(String id)
 │   │   └── GameModel.java        <-- Or, timer de revenus, construct(x, y, id), destroyTopLayer(x, y)
 │   │
 │   ├── loader/                   <-- Pont entre Tiled et le jeu (Utilise LibGDX)
 │   │   ├── TiledMapLoader.java   <-- Parse le .tmx / .tsx et extrait données + textures
 │   │   └── MapLoadResult.java    <-- DTO renvoyant : GameMap + Prototypes + Map<String, TextureRegion>
 │   │
-│   ├── view/                     <-- Rendu graphique (Implémente GameObserver)
+│   ├── view/                     <-- Rendu graphique (Implémente Observer)
 │   │   ├── IsometricMapView.java <-- Affiche les 3 couches via le dictionnaire de TextureRegion
 │   │   └── HudView.java          <-- Affiche l'or, le menu de construction dynamique et les alertes
 │   │
@@ -216,11 +216,37 @@ Urbanis-Gestion-Game/
 
 # 2 détails a prendre en compte :
 
-Éviter les instanceof dans Tile.placeElement(...) :
-Pour que Tile sache s'il doit ranger un PlaceableElement dans son attribut layer1 ou layer2, utilisez le polymorphisme plutôt qu'un if (e instanceof Infrastructure) :
-Soit chaque sous-classe implémente une méthode public abstract void placeOn(Tile tile); (Infrastructure appelle tile.setLayer1(this), IncomeElement et NonIncomeElement appellent tile.setLayer2(this)).
+## Ranger un élément dans la bonne couche de `Tile`
 
-La règle de création dans TiledMapLoader : Documentez clairement dans GUIDE_TILED.md comment le loader choisit quelle classe instancier lors de la lecture du .tsx :
+**Objectif :** pas d'`instanceof`, et pas de dépendance circulaire entre `entity` et `grid`.
+
+**Pourquoi pas `placeOn(Tile tile)` dans les entités :** `Tile` utilise déjà `PlaceableElement`. Si `PlaceableElement` utilisait aussi `Tile`, les packages `entity` et `grid` dépendraient l'un de l'autre, alors que le sujet demande de minimiser les dépendances.
+
+**Solution retenue :** c'est `Tile` qui range l'élément, à partir de sa couche cible.
+
+* `Tile` contient son sol (`String`, couche 0) et un tableau `PlaceableElement[] layers` de 2 cases : la couche 1 est rangée dans `layers[0]`, la couche 2 dans `layers[1]`. Une case `null` est une couche vide.
+* Le nombre de couches n'est écrit que dans `Tile`, sans constante `static`.
+* Le package `entity` ne connaît pas `Tile` et ne dépend d'aucun autre package.
+* `Tile` n'a pas de setter public : seules ses méthodes modifient les couches.
+
+| Méthode de `Tile` | Comportement |
+| :-- | :-- |
+| `canPlace(PlaceableElement element)` | Renvoie `true` si la couche `element.getTargetLayer()` **et toutes les couches au-dessus** sont vides, et si `element.canBePlacedOn(ground, infraId)` est vrai. `infraId` est l'id de l'élément en couche 1, ou `"EMPTY"` si elle est vide. |
+| `place(PlaceableElement element)` | Si `canPlace` est vrai, range l'élément dans `layers[element.getTargetLayer() - 1]` et renvoie `true`. Sinon, ne change rien et renvoie `false`. |
+| `destroyTopLayer()` | Vide la couche occupée **la plus haute** et renvoie `true`. Renvoie `false` si les couches 1 et 2 sont vides. Le sol ne se détruit jamais. |
+| `getIncome()` | Additionne `getIncome()` de chaque couche occupée (polymorphisme : une infrastructure renvoie 0). |
+| `getGround()`, `getElement(int layer)` | Lecture, pour les règles du modèle et pour la vue. |
+
+Conséquences directes, sans cas particulier dans le code :
+* on ne peut rien poser sous un élément existant (pas de béton sous un champ) ;
+* on ne peut rien poser sur une couche 2 occupée (pas de route sur un champ) ;
+* la destruction se fait toujours de haut en bas.
+
+**Erreurs :** une couche cible invalide est une erreur de carte, donc une exception. `PlaceableElement` refuse une couche inférieure à 1. `Tile`, seule à connaître son nombre de couches, lève une `IllegalArgumentException` si la couche demandée n'existe pas.
+
+## Choisir la classe à créer dans `TiledMapLoader`
+
+À documenter clairement dans `GUIDE_TILED.md` : le loader choisit la classe à instancier selon les propriétés de la tuile dans le `.tsx`.
 - Si layer == 1 -> new Infrastructure(...)
 - Si layer == 2 et income > 0 -> new IncomeElement(...)
 - Si layer == 2 et income == 0 -> new NonIncomeElement(...)
@@ -232,6 +258,6 @@ La règle de création dans TiledMapLoader : Documentez clairement dans GUIDE_TI
 * **Pas d'enum ni de `static`** (le prof trouve qu'ils cassent l'intérêt de la POO). Seule exception : le `main` du lanceur LibGDX.
 * Le sol est un `String` (`"LAND"`, `"WATER"`) venant de Tiled. Le loader vérifie que chaque sol demandé existe dans la carte.
 * Un seul couple `requiredGround` / `requiredInfra` par élément : une route sur terre et une route sur pont sont deux prototypes (deux textures dans Tiled).
-* `PlaceableElement` vérifie elle-même ses règles avec `canBePlacedOn(String ground, String infraId)`. `Tile` vérifie que la couche visée est libre et que la couche 2 est vide.
+* `PlaceableElement` vérifie elle-même ses règles avec `canBePlacedOn(String ground, String infraId)`. `Tile` vérifie que la couche visée et toutes celles au-dessus sont vides, puis range l'élément selon `getTargetLayer()` (voir « Ranger un élément dans la bonne couche de `Tile` »).
 * `construct` renvoie un `boolean`. Le HUD trouve la raison d'un refus avec `canAfford(id)`, `canBuildAt(x, y, id)` et `isInside(x, y)`.
 * Chaque modification du projet est notée dans la section « Suivi des modifications » de `Compte_Rendu.md`.
