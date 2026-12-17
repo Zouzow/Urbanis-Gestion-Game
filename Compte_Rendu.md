@@ -1,6 +1,6 @@
 # Compte Rendu Urbanis
 ## Sommaire
-1. [[#Informations|Informations sur nous]]
+1. [Informations sur nous](#Informations)
 2. à définir
 
 # Informations
