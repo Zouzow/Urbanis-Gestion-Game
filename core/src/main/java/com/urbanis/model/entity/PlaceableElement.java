@@ -1,5 +1,7 @@
 package com.urbanis.model.entity;
 
+import java.util.Objects;
+
 /**
  * Abstract base class representing a buildable element in Urbanis
  * (infrastructure, income-generating building, or non-income element).
@@ -22,14 +24,15 @@ public abstract class PlaceableElement implements Cloneable {
      * @param targetLayer    destination layer on the tile ({@code 1} or {@code 2})
      * @param requiredGround required terrain on layer 0 (e.g., {@code "LAND"} or {@code "WATER"})
      * @param requiredInfra  required infrastructure on layer 1 (e.g., {@code "EMPTY"}, {@code "CONCRETE"}, or {@code "BRIDGE"})
+     * @throws NullPointerException if {@code id}, {@code requiredGround}, or {@code requiredInfra} is {@code null}
      */
     public PlaceableElement(String id, int price, int targetLayer,
                             String requiredGround, String requiredInfra) {
-        this.id = id;
+        this.id = Objects.requireNonNull(id, "id must not be null");
         this.price = price;
         this.targetLayer = targetLayer;
-        this.requiredGround = requiredGround;
-        this.requiredInfra = requiredInfra;
+        this.requiredGround = Objects.requireNonNull(requiredGround, "requiredGround must not be null");
+        this.requiredInfra = Objects.requireNonNull(requiredInfra, "requiredInfra must not be null");
     }
 
     /**
