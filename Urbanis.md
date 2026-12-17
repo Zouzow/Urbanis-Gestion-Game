@@ -94,41 +94,52 @@ L'objectif est de faire un moteur de jeu de gestion en utilisant Tiled. ce que l
 
 ## 4. Détails du jeu
 
-- Vue fixe isométrique (2D) inspiré de Polytopia
+* Vue fixe isométrique (2D) inspiré de Polytopia
 
-- Basé sur des tuiles
-  - Chaque tuile est construite sur des couches
-    - Couche 0 `Type de sol` (non constructible) : `Eau`, `Terre`
-    - Couche 1 `Couche intermédiaire` (constructible) : `Béton`, `Pont`
-    - Couche 2 `Construction` (constructible) : `Bâtiment`, `Champ`, `Route`
-  - Ce qu'on construit sur la couche 2 dépend entièrement de ce qu'il y a sur la couche 0 et 1
-    - `Terre` + `Béton` : on peut faire un `Bâtiment` ou `Route`.
-    - `Terre` + `Vide` : on peut faire un `Champ`.
-    - `Eau` + `Pont` : on peut faire un `Bâtiments marins` ou `Route`.
-    - `Eau` + `Vide` : on peut faire un `Pont`.
+* Basé sur des tuiles
 
+  * Chaque tuile est construite sur des couches
 
-- Il y aura Une ressource ca sera des golds 
-  - On commence la partie avec un nombre défini de golds
-  - On peut obtenir des golds en construisant des batiments (sur des tuiles) qui en produisent passivement possibilitée de faire des classes pour séparer les batiments qui generent des golds de ceux qui n'en generent pas
-  - Elles seront utilisées pour construire/améliorer des batiments
-  - Pendant le gameplay il est possible de détruire ce qui se trouve sur les couche 2 et 1 mais pas a la couche 0 ca ne coute pas de gold de détruire un batiment, il faut ABSolument détruire des couches de haut en bas , si la couche 1 et 2 sont construites, on doit d'abord détruire la couche 2 puis détruire la couche 1
-  - On commence une partie avec x golds et pour en obtenir plus on doit connstruire certains batiments
+    * Couche 0 `Type de sol` (non constructible) : `Eau`, `Terre`
 
+    * Couche 1 `Couche intermédiaire` (constructible) : `Béton`, `Pont`
 
-- Inspiration de City Skyline (dans le gameplay)
+    * Couche 2 `Construction` (constructible) : `Bâtiment`, `Champ`, `Route`
+
+  * Ce qu'on construit sur la couche 2 dépend entièrement de ce qu'il y a sur la couche 0 et 1
+
+    * `Terre` + `Béton` : on peut faire un `Bâtiment` ou `Route`.
+
+    * `Terre` + `Vide` : on peut faire un `Béton` (couche 1) ou un `Champ` (couche 2).
+
+    * `Eau` + `Pont` : on peut faire un `Bâtiments marins` ou `Route`.
+
+    * `Eau` + `Vide` : on peut faire un `Pont` (couche 1).
+
+    * Si la couche 2 est occupée, on ne peut rien construire (ni route ni béton sur un champ, par exemple) : il faut d'abord la détruire.
+
+* Il y aura Une ressource ca sera des golds
+
+  * On commence la partie avec un nombre défini de golds
+
+  * On peut obtenir des golds en construisant des batiments (sur des tuiles) qui en produisent passivement possibilitée de faire des classes pour séparer les batiments qui generent des golds de ceux qui n'en generent pas
+
+  * Elles seront utilisées pour construire/améliorer des batiments
+
+  * Pendant le gameplay il est possible de détruire ce qui se trouve sur les couche 2 et 1 mais pas a la couche 0 ca ne coute pas de gold de détruire un batiment, il faut ABSolument détruire des couches de haut en bas , si la couche 1 et 2 sont construites, on doit d'abord détruire la couche 2 puis détruire la couche 1
+
+  * On commence une partie avec x golds et pour en obtenir plus on doit connstruire certains batiments
+
+* Inspiration de City Skyline (dans le gameplay)
 
 ## Idées pour l'implémentations :
 
-il faut utiliser des interfaces et classes abstraites 
-
-
+il faut utiliser des interfaces et classes abstraites
 
 ## les patrons de conception qu'on va utiliser
 
-
 1. MVC — Model-View-Controller (Patron Hybride)
-Problème résolu : Éviter de mélanger les règles du jeu (calculs d'or, validation des 3 couches de tuiles) avec le code d'affichage de LibGDX, et permettre aux membres du groupe de coder en parallèle sans conflits.
+   Problème résolu : Éviter de mélanger les règles du jeu (calculs d'or, validation des 3 couches de tuiles) avec le code d'affichage de LibGDX, et permettre aux membres du groupe de coder en parallèle sans conflits.
 
 Utilisation concrète :
 
@@ -139,27 +150,26 @@ View : Gère uniquement le rendu isométrique de la carte et l'affichage de l'in
 Controller : Récupère les clics souris, convertit les coordonnées écran en coordonnées de grille (x, y) et appelle les méthodes de construction ou de destruction du modèle.
 
 2. Pluggable Factory + Prototype (Patrons Hybride et de Création)
-Problème résolu : Permettre d'ajouter ou de modifier des bâtiments et leurs règles directement depuis Tiled sans jamais recompiler le code Java, tout en garantissant que chaque bâtiment construit sur la carte soit une instance indépendante en mémoire.
+   Problème résolu : Permettre d'ajouter ou de modifier des bâtiments et leurs règles directement depuis Tiled sans jamais recompiler le code Java, tout en garantissant que chaque bâtiment construit sur la carte soit une instance indépendante en mémoire.
 
 Utilisation concrète :
 
-Prototype : Une seule classe générique Building implémente une méthode clone(). Elle stocke les caractéristiques lues depuis Tiled (coût, gain d'or par tour, couches 0 et 1 requises).
+Prototype : La classe abstraite `PlaceableElement` implémente `Cloneable` et sa méthode `clone()`. Elle stocke les caractéristiques lues depuis Tiled (`id`, `price`, `targetLayer`, `requiredGround`, `requiredInfra`).
 
-Pluggable Factory : Au lancement du jeu, le chargeur de carte lit les propriétés personnalisées définies dans Tiled et enregistre un Building modèle (prototype) par type dans un dictionnaire (Map<String, Building>). Pendant la partie, lorsque le joueur pose un bâtiment, la fabrique duplique le prototype correspondant via clone().
+Pluggable Factory : Au lancement du jeu, le chargeur de carte lit les propriétés personnalisées définies dans Tiled et enregistre un prototype `PlaceableElement` par type dans un dictionnaire (`Map<String, PlaceableElement>`). Pendant la partie, lorsque le joueur pose un élément, la fabrique duplique le prototype correspondant via `clone()`.
 
 3. Observer (Patron Comportemental)
-Problème résolu : Synchroniser l'affichage du compteur d'or et de la carte à l'écran lors de la production passive de ressources ou des achats, sans que le modèle n'ait de dépendance directe envers la vue.
+   Problème résolu : Synchroniser l'affichage du compteur d'or et de la carte à l'écran lors de la production passive de ressources ou des achats, sans que le modèle n'ait de dépendance directe envers la vue.
 
 Utilisation concrète : Le GameModel (sujet observé) maintient une liste d'observateurs. L'interface graphique (HudView) implémente l'interface Observer et rafraîchit automatiquement l'affichage dès que le modèle notifie une variation du stock d'or ou une modification d'une tuile.
 
-
-Pour le moment on n'en ajoute pas plus pour que ca soit pas trop le bordel 
-
+Pour le moment on n'en ajoute pas plus pour que ca soit pas trop le bordel
 
 ## L'architecture de départ
+
 (on pourra la modifier un peu pendant l'implémentation mais on garde en gros cette idée )
 
-
+```text
 Urbanis-Gestion-Game/
 ├── assets/                       <-- Ressources (Cartes .tmx, tilesets .tsx, images .png)
 │   ├── maps/
@@ -174,17 +184,14 @@ Urbanis-Gestion-Game/
 │   │   │   └── GameObservable.java
 │   │   ├── grid/                 <-- Carte et règles de validation des 3 couches
 │   │   │   ├── GameMap.java      <-- Grille 2D de Tile + recherche des bâtiments actifs
-│   │   │   ├── Tile.java         <-- Contient Couche 0, Couche 1, Couche 2 + canBuild() / canDestroy()
-│   │   │   └── GroundType.java   <-- Enum : WATER, LAND
-│   │   ├── entity/               <-- Hiérarchie POO & Patron Prototype
-│   │   │   ├── Prototype.java    <-- Interface : Constructible clone()
-│   │   │   ├── Constructible.java<-- Classe abstraite (id, nom, coût, couche cible, prérequis)
-│   │   │   ├── Layer1Element.java<-- Béton, Pont (implémente Constructible)
-│   │   │   ├── Layer2Element.java<-- Route, Champ (implémente Constructible)
-│   │   │   ├── GoldProducer.java <-- Interface : int getGoldPerTurn()
-│   │   │   └── ProducerBuilding.java <-- Hérite de Layer2Element + implémente GoldProducer
+│   │   │   └── Tile.java         <-- Contient Couche 0, Couche 1, Couche 2 + canBuild() / canDestroy()
+│   │   ├── entity/               <-- Hiérarchie POO & Patron Prototype (4 fichiers)
+│   │   │   ├── PlaceableElement.java <-- Classe abstraite (Cloneable) : id, price, targetLayer, requiredGround, requiredInfra, getIncome() = 0 par défaut
+│   │   │   ├── Infrastructure.java   <-- Couche 1 (Béton, Pont), requiredInfra = "EMPTY"
+│   │   │   ├── IncomeElement.java    <-- Couche 2 (Ferme, Maison, Port), redéfinit getIncome()
+│   │   │   └── NonIncomeElement.java <-- Couche 2 (Route, Champ, Statue), revenu = 0
 │   │   ├── factory/              <-- Patron Pluggable Factory
-│   │   │   └── ConstructionFactory.java <-- Map<String, Constructible> + méthode create(String id)
+│   │   │   └── PluggableFactory.java <-- Map<String, PlaceableElement> + méthode create(String id)
 │   │   └── GameModel.java        <-- Or, timer de revenus, construct(x, y, id), destroyTopLayer(x, y)
 │   │
 │   ├── loader/                   <-- Pont entre Tiled et le jeu (Utilise LibGDX)
@@ -205,13 +212,26 @@ Urbanis-Gestion-Game/
 ├── run.sh                        <-- Script de lancement rapide Linux/Mac (exigé dans le sujet)
 ├── GUIDE_TILED.md                <-- Mode d'emploi pour que le prof crée sa propre carte
 └── README.md                     <-- Documentation générale, architecture et membres du groupe
+```
 
+# 2 détails a prendre en compte :
 
-#       2 détails a prendre en compte :
-Éviter les instanceof dans Tile.placeConstructible(...) :
- Pour que Tile sache s'il doit ranger un Constructible dans son attribut layer1 ou layer2, utilisez le polymorphisme plutôt qu'un if (c instanceof Layer1Element) :
- Soit chaque sous-classe implémente une méthode public abstract void placeOn(Tile tile); (Layer1Element appelle tile.setLayer1(this), Layer2Element appelle tile.setLayer2(this)).
- 
- La règle de création dans TiledMapLoader : Documentez clairement dans GUIDE_TILED.md comment le loader choisit quelle classe instancier lors de la lecture du .tsx :   Si layer == 1 -> new Layer1Element(...)
- Si layer == 2 et goldPerTurn > 0 -> new ProducerBuilding(...)
- Si layer == 2 et goldPerTurn == 0 -> new Layer2Element(...)
+Éviter les instanceof dans Tile.placeElement(...) :
+Pour que Tile sache s'il doit ranger un PlaceableElement dans son attribut layer1 ou layer2, utilisez le polymorphisme plutôt qu'un if (e instanceof Infrastructure) :
+Soit chaque sous-classe implémente une méthode public abstract void placeOn(Tile tile); (Infrastructure appelle tile.setLayer1(this), IncomeElement et NonIncomeElement appellent tile.setLayer2(this)).
+
+La règle de création dans TiledMapLoader : Documentez clairement dans GUIDE_TILED.md comment le loader choisit quelle classe instancier lors de la lecture du .tsx :
+- Si layer == 1 -> new Infrastructure(...)
+- Si layer == 2 et income > 0 -> new IncomeElement(...)
+- Si layer == 2 et income == 0 -> new NonIncomeElement(...)
+
+# Décisions prises
+
+* Le projet est en **Java 21**.
+* Tout le code est en anglais, Javadoc comprise.
+* **Pas d'enum ni de `static`** (le prof trouve qu'ils cassent l'intérêt de la POO). Seule exception : le `main` du lanceur LibGDX.
+* Le sol est un `String` (`"LAND"`, `"WATER"`) venant de Tiled. Le loader vérifie que chaque sol demandé existe dans la carte.
+* Un seul couple `requiredGround` / `requiredInfra` par élément : une route sur terre et une route sur pont sont deux prototypes (deux textures dans Tiled).
+* `PlaceableElement` vérifie elle-même ses règles avec `canBePlacedOn(String ground, String infraId)`. `Tile` vérifie que la couche visée est libre et que la couche 2 est vide.
+* `construct` renvoie un `boolean`. Le HUD trouve la raison d'un refus avec `canAfford(id)`, `canBuildAt(x, y, id)` et `isInside(x, y)`.
+* Chaque modification du projet est notée dans la section « Suivi des modifications » de `Compte_Rendu.md`.
