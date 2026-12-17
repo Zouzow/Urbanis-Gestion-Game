@@ -169,7 +169,7 @@ Pour le moment on n'en ajoute pas plus pour que ca soit pas trop le bordel
 ## L'architecture de départ
 
 (on pourra la modifier un peu pendant l'implémentation mais on garde en gros cette idée )
-
+```text
 Urbanis-Gestion-Game/
 ├── assets/                       <-- Ressources (Cartes .tmx, tilesets .tsx, images .png)
 │   ├── maps/
@@ -212,6 +212,7 @@ Urbanis-Gestion-Game/
 ├── run.sh                        <-- Script de lancement rapide Linux/Mac (exigé dans le sujet)
 ├── GUIDE_TILED.md                <-- Mode d'emploi pour que le prof crée sa propre carte
 └── README.md                     <-- Documentation générale, architecture et membres du groupe
+```
 
 # 2 détails a prendre en compte :
 
