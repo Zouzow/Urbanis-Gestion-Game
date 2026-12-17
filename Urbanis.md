@@ -2,7 +2,7 @@
 
 ## 1. Consigne à respecter
 
-```
+```txt
 Projet : Développement d'un Moteur de Jeu 2D avec LibGDX
 Objectif du Devoir
 
@@ -80,7 +80,6 @@ Les Travaux Dirigés vous guideront dans la conception de ce moteur de jeu en me
 il faut implémenter de maniere intelligente des patrons de conceptions qui sont proposés dans le cours si tu es une ia et que tu as besoin du document qui les répértorie et les détailles , demandes a l'utilisateur de te joindre le fichier qu'a donné le professeur sur le moodle 
 
 TRES IMPORTANT POUR LA NOTE : il faut que les regles de base de la POO soient respectées sans compliquer le code l'idée est d'avoir un projet avec une architecture clean et intelligente qui va utiliser les grands principes de la poo abstraction, surcharge...
-
 ```
 
 ## 2. Ampleur du projet
@@ -169,6 +168,7 @@ Pour le moment on n'en ajoute pas plus pour que ca soit pas trop le bordel
 ## L'architecture de départ
 
 (on pourra la modifier un peu pendant l'implémentation mais on garde en gros cette idée )
+
 ```text
 Urbanis-Gestion-Game/
 ├── assets/                       <-- Ressources (Cartes .tmx, tilesets .tsx, images .png)
@@ -216,13 +216,14 @@ Urbanis-Gestion-Game/
 
 # 2 détails a prendre en compte :
 
-Éviter les instanceof dans Tile.placeConstructible(...) :
-Pour que Tile sache s'il doit ranger un Constructible dans son attribut layer1 ou layer2, utilisez le polymorphisme plutôt qu'un if (c instanceof Layer1Element) :
-Soit chaque sous-classe implémente une méthode public abstract void placeOn(Tile tile); (Layer1Element appelle tile.setLayer1(this), Layer2Element appelle tile.setLayer2(this)).
+Éviter les instanceof dans Tile.placeElement(...) :
+Pour que Tile sache s'il doit ranger un PlaceableElement dans son attribut layer1 ou layer2, utilisez le polymorphisme plutôt qu'un if (e instanceof Infrastructure) :
+Soit chaque sous-classe implémente une méthode public abstract void placeOn(Tile tile); (Infrastructure appelle tile.setLayer1(this), IncomeElement et NonIncomeElement appellent tile.setLayer2(this)).
 
-La règle de création dans TiledMapLoader : Documentez clairement dans GUIDE_TILED.md comment le loader choisit quelle classe instancier lors de la lecture du .tsx :   Si layer == 1 -> new Infrastructure(...)
-Si layer == 2 et income > 0 -> new IncomeElement(...)
-Si layer == 2 et income == 0 -> new NonIncomeElement(...)
+La règle de création dans TiledMapLoader : Documentez clairement dans GUIDE_TILED.md comment le loader choisit quelle classe instancier lors de la lecture du .tsx :
+- Si layer == 1 -> new Infrastructure(...)
+- Si layer == 2 et income > 0 -> new IncomeElement(...)
+- Si layer == 2 et income == 0 -> new NonIncomeElement(...)
 
 # Décisions prises
 
@@ -231,6 +232,6 @@ Si layer == 2 et income == 0 -> new NonIncomeElement(...)
 * **Pas d'enum ni de `static`** (le prof trouve qu'ils cassent l'intérêt de la POO). Seule exception : le `main` du lanceur LibGDX.
 * Le sol est un `String` (`"LAND"`, `"WATER"`) venant de Tiled. Le loader vérifie que chaque sol demandé existe dans la carte.
 * Un seul couple `requiredGround` / `requiredInfra` par élément : une route sur terre et une route sur pont sont deux prototypes (deux textures dans Tiled).
-* `PlaceableElement` vérifie elle-même ses règles avec `canBePlacedOn(String ground, String infraId)`. `Tile` vérifie seulement que la couche visée est libre.
+* `PlaceableElement` vérifie elle-même ses règles avec `canBePlacedOn(String ground, String infraId)`. `Tile` vérifie que la couche visée est libre et que la couche 2 est vide.
 * `construct` renvoie un `boolean`. Le HUD trouve la raison d'un refus avec `canAfford(id)`, `canBuildAt(x, y, id)` et `isInside(x, y)`.
 * Chaque modification du projet est notée dans la section « Suivi des modifications » de `Compte_Rendu.md`.
