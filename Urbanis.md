@@ -235,3 +235,4 @@ La règle de création dans TiledMapLoader : Documentez clairement dans GUIDE_TI
 * `PlaceableElement` vérifie elle-même ses règles avec `canBePlacedOn(String ground, String infraId)`. `Tile` vérifie que la couche visée est libre et que la couche 2 est vide.
 * `construct` renvoie un `boolean`. Le HUD trouve la raison d'un refus avec `canAfford(id)`, `canBuildAt(x, y, id)` et `isInside(x, y)`.
 * Chaque modification du projet est notée dans la section « Suivi des modifications » de `Compte_Rendu.md`. 
+ 
