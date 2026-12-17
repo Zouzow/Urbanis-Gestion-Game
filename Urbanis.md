@@ -233,4 +233,4 @@ Si layer == 2 et income == 0 -> new NonIncomeElement(...)
 * Un seul couple `requiredGround` / `requiredInfra` par élément : une route sur terre et une route sur pont sont deux prototypes (deux textures dans Tiled).
 * `PlaceableElement` vérifie elle-même ses règles avec `canBePlacedOn(String ground, String infraId)`. `Tile` vérifie seulement que la couche visée est libre.
 * `construct` renvoie un `boolean`. Le HUD trouve la raison d'un refus avec `canAfford(id)`, `canBuildAt(x, y, id)` et `isInside(x, y)`.
-* Chaque modification du projet est notée dans la section « Suivi des modifications » de `Compte_Rendu.md`.
+* Chaque modification du projet est notée dans la section « Suivi des modifications » de `Compte_Rendu.md`. 
