@@ -191,7 +191,7 @@ Urbanis-Gestion-Game/
 │   │   │   ├── IncomeElement.java    <-- Couche 2 (Ferme, Maison, Port), redéfinit getIncome()
 │   │   │   └── NonIncomeElement.java <-- Couche 2 (Route, Champ, Statue), revenu = 0
 │   │   ├── factory/              <-- Patron Pluggable Factory
-│   │   │   └── ConstructionFactory.java <-- Map<String, PlaceableElement> + méthode create(String id)
+│   │   │   └── PluggableFactory.java <-- Map<String, PlaceableElement> + méthode build(String id)
 │   │   └── GameModel.java        <-- Or, timer de revenus, construct(x, y, id), destroyTopLayer(x, y)
 │   │
 │   ├── loader/                   <-- Pont entre Tiled et le jeu (Utilise LibGDX)
