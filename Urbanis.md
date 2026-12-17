@@ -180,8 +180,8 @@ Urbanis-Gestion-Game/
 ├── core/src/main/java/com/urbanis/
 │   ├── model/                    <-- 100 % Java pur (ZÉRO import LibGDX)
 │   │   ├── observer/             <-- Patron Observer
-│   │   │   ├── GameObserver.java
-│   │   │   └── GameObservable.java
+│   │   │   ├── Observer.java
+│   │   │   └── Observable.java
 │   │   ├── grid/                 <-- Carte et règles de validation des 3 couches
 │   │   │   ├── GameMap.java      <-- Grille 2D de Tile + recherche des bâtiments actifs
 │   │   │   └── Tile.java         <-- Contient Couche 0, Couche 1, Couche 2 + canBuild() / canDestroy()
@@ -198,7 +198,7 @@ Urbanis-Gestion-Game/
 │   │   ├── TiledMapLoader.java   <-- Parse le .tmx / .tsx et extrait données + textures
 │   │   └── MapLoadResult.java    <-- DTO renvoyant : GameMap + Prototypes + Map<String, TextureRegion>
 │   │
-│   ├── view/                     <-- Rendu graphique (Implémente GameObserver)
+│   ├── view/                     <-- Rendu graphique (Implémente Observer)
 │   │   ├── IsometricMapView.java <-- Affiche les 3 couches via le dictionnaire de TextureRegion
 │   │   └── HudView.java          <-- Affiche l'or, le menu de construction dynamique et les alertes
 │   │
