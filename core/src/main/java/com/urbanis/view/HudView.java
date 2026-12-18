@@ -26,7 +26,7 @@ import java.util.Objects;
  * <p>
  * Implements the pull-based {@link Observer} pattern: {@link #update()} refreshes
  * the cached display state from {@link GameModel} in read-only mode.
- * Registration via {@code model.addObserver(hudView)} is done by {@code UrbanisGame}.
+ * Registration via {@code model.addObserver(hudView)} is performed by {@code UrbanisGame}.
  */
 public final class HudView implements Observer, Disposable {
     private final GameModel model;
@@ -46,18 +46,9 @@ public final class HudView implements Observer, Disposable {
     private final float buttonHeight = 78f;
     private final float messageDuration = 3f;
 
-    private final Color barColor = new Color(0.09f, 0.11f, 0.15f, 0.88f);
-    private final Color buttonColor = new Color(0.16f, 0.19f, 0.25f, 0.92f);
-    private final Color buttonDisabledColor = new Color(0.18f, 0.13f, 0.14f, 0.84f);
-    private final Color borderColor = new Color(0.40f, 0.46f, 0.56f, 0.90f);
-    private final Color selectedBorderColor = new Color(0.98f, 0.80f, 0.25f, 1f);
+    private final Color panelColor = new Color(0.10f, 0.12f, 0.16f, 0.90f);
+    private final Color disabledBgColor = new Color(0.18f, 0.13f, 0.14f, 0.85f);
     private final Color alertBgColor = new Color(0.55f, 0.14f, 0.14f, 0.92f);
-    private final Color victoryColor = new Color(0.45f, 0.95f, 0.55f, 1f);
-    private final Color errorColor = new Color(1f, 0.48f, 0.48f, 1f);
-    private final Color incomeColor = new Color(0.58f, 0.92f, 0.62f, 1f);
-    private final Color hintColor = new Color(0.75f, 0.80f, 0.88f, 1f);
-    private final Color disabledTextColor = new Color(0.82f, 0.82f, 0.82f, 1f);
-    private final Color disabledIconColor = new Color(0.65f, 0.65f, 0.65f, 0.85f);
 
     private int viewportWidth;
     private int viewportHeight;
@@ -132,15 +123,12 @@ public final class HudView implements Observer, Disposable {
         try {
             renderTopBar(batch);
             renderStatusMessage(batch);
-            int count = Math.min(buttonBounds.size(), cachedPrototypes.size());
-            for (int i = 0; i < count; i++) {
-                PlaceableElement element = cachedPrototypes.get(i);
-                drawButton(batch, element, buttonBounds.get(i), affordableFlags.get(i));
+            for (int i = 0; i < cachedPrototypes.size(); i++) {
+                drawButton(batch, cachedPrototypes.get(i), buttonBounds.get(i), affordableFlags.get(i));
             }
         } finally {
             batch.setColor(Color.WHITE);
             font.setColor(Color.WHITE);
-            font.getData().setScale(1f);
             batch.end();
         }
     }
@@ -171,8 +159,7 @@ public final class HudView implements Observer, Disposable {
      */
     public String getPrototypeIdAt(int screenX, int screenY) {
         float hudY = viewportHeight - screenY;
-        int count = Math.min(buttonBounds.size(), cachedPrototypes.size());
-        for (int i = 0; i < count; i++) {
+        for (int i = 0; i < buttonBounds.size(); i++) {
             if (buttonBounds.get(i).contains(screenX, hudY)) {
                 return cachedPrototypes.get(i).getId();
             }
@@ -201,9 +188,11 @@ public final class HudView implements Observer, Disposable {
      */
     public void showRefusalFor(int gridX, int gridY, String elementId) {
         Objects.requireNonNull(elementId, "elementId must not be null");
+        // Check affordability first so an unknown element id always throws, even outside the map.
+        boolean affordable = model.canAfford(elementId);
         if (!model.isInside(gridX, gridY)) {
             showMessage("Cannot build outside the map.");
-        } else if (!model.canAfford(elementId)) {
+        } else if (!affordable) {
             showMessage("Not enough gold for " + elementId + ".");
         } else if (!model.canBuildAt(gridX, gridY, elementId)) {
             showMessage("Cannot place " + elementId + " on this tile.");
@@ -265,10 +254,9 @@ public final class HudView implements Observer, Disposable {
 
     private void renderTopBar(SpriteBatch batch) {
         float barY = viewportHeight - topBarHeight;
-        drawRect(batch, 0f, barY, viewportWidth, topBarHeight, barColor);
-        drawRect(batch, 0f, barY, viewportWidth, 1f, borderColor);
+        drawRect(batch, 0f, barY, viewportWidth, topBarHeight, panelColor);
+        drawRect(batch, 0f, barY, viewportWidth, 1f, Color.GRAY);
 
-        font.getData().setScale(1f);
         font.setColor(Color.WHITE);
         String title = (cachedMapName == null || cachedMapName.isEmpty()) ? "Urbanis" : cachedMapName;
         String goldText = cachedGoalBalance > 0
@@ -276,13 +264,19 @@ public final class HudView implements Observer, Disposable {
             : "Gold: " + cachedBalance;
         String leftText = title + "   |   " + goldText;
         layout.setText(font, leftText);
+        float leftWidth = layout.width;
         float textY = barY + (topBarHeight + layout.height) / 2f;
         font.draw(batch, leftText, padding + 4f, textY);
 
-        if (cachedGoalReached) {
-            drawRightText(batch, "Goal reached!", victoryColor, textY);
-        } else if (viewportWidth >= 560) {
-            drawRightText(batch, "Left click: build  |  Right click: destroy", hintColor, textY);
+        String rightText = cachedGoalReached
+            ? "Goal reached!"
+            : "Left click: build  |  Right click: destroy";
+        Color rightColor = cachedGoalReached ? Color.GREEN : Color.LIGHT_GRAY;
+        layout.setText(font, rightText);
+        if (leftWidth + layout.width + 3f * padding + 8f < viewportWidth) {
+            font.setColor(rightColor);
+            font.draw(batch, rightText, viewportWidth - layout.width - padding - 4f, textY);
+            font.setColor(Color.WHITE);
         }
     }
 
@@ -290,15 +284,14 @@ public final class HudView implements Observer, Disposable {
         if (statusMessage == null) {
             return;
         }
-        font.getData().setScale(0.95f);
         layout.setText(font, statusMessage);
-        float boxWidth = Math.min(viewportWidth - 2f * padding, layout.width + 24f);
+        float boxWidth = Math.max(0f, Math.min(viewportWidth - 2f * padding, layout.width + 24f));
         float boxHeight = 28f;
         float boxX = (viewportWidth - boxWidth) / 2f;
         float boxY = viewportHeight - topBarHeight - padding - boxHeight;
 
         drawRect(batch, boxX, boxY, boxWidth, boxHeight, alertBgColor);
-        drawBorder(batch, boxX, boxY, boxWidth, boxHeight, 1f, errorColor);
+        drawBorder(batch, boxX, boxY, boxWidth, boxHeight, 1f, Color.RED);
 
         font.setColor(Color.WHITE);
         String fitted = fitText(statusMessage, boxWidth - 16f);
@@ -309,39 +302,31 @@ public final class HudView implements Observer, Disposable {
 
     private void drawButton(SpriteBatch batch, PlaceableElement element, Rectangle rect, boolean affordable) {
         boolean selected = element.getId().equals(selectedElementId);
-        drawRect(batch, rect.x, rect.y, rect.width, rect.height, affordable ? buttonColor : buttonDisabledColor);
+        drawRect(batch, rect.x, rect.y, rect.width, rect.height, affordable ? panelColor : disabledBgColor);
         drawBorder(batch, rect.x, rect.y, rect.width, rect.height,
-            selected ? 3f : 1f, selected ? selectedBorderColor : borderColor);
+            selected ? 3f : 1f, selected ? Color.GOLD : Color.GRAY);
 
         TextureRegion region = textures.get(element.getId());
         if (region != null) {
-            float scale = Math.min(44f / Math.max(1, region.getRegionWidth()),
-                30f / Math.max(1, region.getRegionHeight()));
-            float drawW = region.getRegionWidth() * scale;
-            float drawH = region.getRegionHeight() * scale;
-            batch.setColor(affordable ? Color.WHITE : disabledIconColor);
+            int regionW = Math.max(1, region.getRegionWidth());
+            int regionH = Math.max(1, region.getRegionHeight());
+            float scale = Math.min(44f / regionW, 30f / regionH);
+            float drawW = regionW * scale;
+            float drawH = regionH * scale;
+            batch.setColor(affordable ? Color.WHITE : Color.GRAY);
             batch.draw(region, rect.x + (rect.width - drawW) / 2f,
-                rect.y + 40f + (32f - drawH) / 2f, drawW, drawH);
+                rect.y + 42f + (30f - drawH) / 2f, drawW, drawH);
             batch.setColor(Color.WHITE);
         }
 
-        font.getData().setScale(0.85f);
-        font.setColor(affordable ? Color.WHITE : disabledTextColor);
-        drawCenteredText(batch, fitText(element.getId(), rect.width - 10f), rect, rect.y + 35f);
+        font.setColor(affordable ? Color.WHITE : Color.LIGHT_GRAY);
+        drawCenteredText(batch, fitText(element.getId(), rect.width - 10f), rect, rect.y + 37f);
 
-        font.getData().setScale(0.80f);
         String cost = element.getIncome() > 0
             ? element.getPrice() + "g (+" + element.getIncome() + ")"
             : element.getPrice() + "g";
-        font.setColor(!affordable ? errorColor : (element.getIncome() > 0 ? incomeColor : Color.WHITE));
-        drawCenteredText(batch, fitText(cost, rect.width - 10f), rect, rect.y + 18f);
-    }
-
-    private void drawRightText(SpriteBatch batch, String text, Color color, float textY) {
-        font.setColor(color);
-        layout.setText(font, text);
-        font.draw(batch, text, viewportWidth - layout.width - padding - 4f, textY);
-        font.setColor(Color.WHITE);
+        font.setColor(!affordable ? Color.RED : (element.getIncome() > 0 ? Color.GREEN : Color.WHITE));
+        drawCenteredText(batch, fitText(cost, rect.width - 10f), rect, rect.y + 19f);
     }
 
     private void drawCenteredText(SpriteBatch batch, String text, Rectangle rect, float textY) {
@@ -368,7 +353,7 @@ public final class HudView implements Observer, Disposable {
             return text;
         }
         String ellipsis = "...";
-        int end = text.length();
+        int end = text.length() - 1;
         while (end > 0) {
             String candidate = text.substring(0, end) + ellipsis;
             layout.setText(font, candidate);

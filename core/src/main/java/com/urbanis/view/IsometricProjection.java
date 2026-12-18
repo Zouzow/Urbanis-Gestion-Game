@@ -3,6 +3,8 @@ package com.urbanis.view;
 import com.badlogic.gdx.math.GridPoint2;
 import com.badlogic.gdx.math.Vector2;
 
+import java.util.Objects;
+
 /**
  * Converts between isometric grid coordinates {@code (gridX, gridY)} and
  * LibGDX world coordinates {@code (worldX, worldY)} (Y-axis pointing up).
@@ -41,17 +43,33 @@ public final class IsometricProjection {
     }
 
     /**
-     * Converts grid coordinates into the bottom-left world position of the
-     * logical tile diamond bounding box.
+     * Converts grid coordinates into a new {@link Vector2} holding the bottom-left
+     * world position of the logical tile diamond bounding box.
      *
      * @param gridX column index in the map grid
      * @param gridY row index in the map grid
      * @return bottom-left corner {@code (x, y)} in world coordinates
      */
     public Vector2 gridToWorld(int gridX, int gridY) {
+        return gridToWorld(gridX, gridY, new Vector2());
+    }
+
+    /**
+     * Converts grid coordinates into the bottom-left world position of the logical
+     * tile diamond bounding box, storing the result in {@code out} to avoid
+     * allocating an object per tile during rendering.
+     *
+     * @param gridX column index in the map grid
+     * @param gridY row index in the map grid
+     * @param out   vector to populate and return
+     * @return {@code out}, updated with the bottom-left corner {@code (x, y)}
+     * @throws NullPointerException if {@code out} is {@code null}
+     */
+    public Vector2 gridToWorld(int gridX, int gridY, Vector2 out) {
+        Objects.requireNonNull(out, "out must not be null");
         float worldX = (gridX - gridY - 1) * halfWidth;
         float worldY = -(gridX + gridY + 1) * halfHeight;
-        return new Vector2(worldX, worldY);
+        return out.set(worldX, worldY);
     }
 
     /**
