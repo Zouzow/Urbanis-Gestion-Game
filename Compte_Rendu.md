@@ -6,7 +6,7 @@
 
 # Informations
 - **Bermond Enzo**, `22406710`, L3 Informatique
-- *A completer*
+- **RECAYTE Remi**, `22408253`, L3 Informatique
 
 # Idée pour tiled
 
