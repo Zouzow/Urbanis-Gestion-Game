@@ -7,12 +7,12 @@ import com.badlogic.gdx.math.Vector2;
  * Converts between isometric grid coordinates {@code (gridX, gridY)} and
  * LibGDX world coordinates {@code (worldX, worldY)} (Y-axis pointing up).
  * <p>
- * Shared by the {@code view} and {@code controller} packages so rendering
- * and mouse picking always use the exact same projection math.
+ * Shared by {@code view} and {@code controller} so rendering and mouse picking
+ * always use the exact same projection math. Pure calculation class: testable
+ * with JUnit without starting LibGDX.
  * <p>
- * Convention (matches Tiled isometric layout): tile {@code (0, 0)} is at the
- * top centered on {@code (0, 0)}; increasing {@code gridX} moves down-right
- * and increasing {@code gridY} moves down-left.
+ * Convention: tile {@code (0, 0)} is at the top, centered on {@code (0, 0)};
+ * increasing {@code gridX} moves down-right and increasing {@code gridY} moves down-left.
  */
 public final class IsometricProjection {
     private final int tileWidth;
@@ -23,8 +23,8 @@ public final class IsometricProjection {
     /**
      * Creates a projection helper for isometric diamond tiles.
      *
-     * @param tileWidth  width of one tile diamond in world pixels (must be positive)
-     * @param tileHeight height of one tile diamond in world pixels (must be positive)
+     * @param tileWidth  width of the logical tile diamond in pixels (greater than 0)
+     * @param tileHeight height of the logical tile diamond in pixels (greater than 0)
      * @throws IllegalArgumentException if {@code tileWidth} or {@code tileHeight} is not positive
      */
     public IsometricProjection(int tileWidth, int tileHeight) {
@@ -42,7 +42,7 @@ public final class IsometricProjection {
 
     /**
      * Converts grid coordinates into the bottom-left world position of the
-     * tile's bounding box, ready to pass to {@code SpriteBatch.draw(...)}.
+     * logical tile diamond bounding box.
      *
      * @param gridX column index in the map grid
      * @param gridY row index in the map grid
@@ -55,8 +55,8 @@ public final class IsometricProjection {
     }
 
     /**
-     * Converts LibGDX world coordinates (e.g., after {@code camera.unproject(...)})
-     * into the grid coordinates of the tile diamond containing that point.
+     * Converts LibGDX world coordinates (after {@code camera.unproject(...)})
+     * into the grid coordinates of the logical tile diamond containing that point.
      *
      * @param worldX horizontal position in world coordinates
      * @param worldY vertical position in world coordinates (Y-up)
@@ -71,7 +71,7 @@ public final class IsometricProjection {
     }
 
     /**
-     * Returns the width of one tile diamond in pixels.
+     * Returns the width of the logical tile diamond in pixels.
      *
      * @return tile width, greater than 0
      */
@@ -80,7 +80,7 @@ public final class IsometricProjection {
     }
 
     /**
-     * Returns the height of one tile diamond in pixels.
+     * Returns the height of the logical tile diamond in pixels.
      *
      * @return tile height, greater than 0
      */

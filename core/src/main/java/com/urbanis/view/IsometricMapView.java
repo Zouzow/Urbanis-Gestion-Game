@@ -13,26 +13,28 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Renders the three isometric map layers (ground, infrastructure, construction)
- * by reading {@link GameModel} in read-only mode.
+ * Renders the three isometric map layers (ground, infrastructure, construction).
  * <p>
- * Implements {@link Observer} as part of the MVC + Observer architecture and
- * relies on a shared {@link IsometricProjection} so rendering and mouse picking
- * in the controller stay aligned.
+ * Implements the pull-based {@link Observer} pattern: {@link #update()} reads
+ * {@link GameModel} in read-only mode to fill a cached texture grid
+ * ({@code [layer][x][y]}), and {@link #render(SpriteBatch)} only draws that cache.
+ * Registration via {@code model.addObserver(mapView)} is done by {@code UrbanisGame}.
  */
-public class IsometricMapView implements Observer {
+public final class IsometricMapView implements Observer {
     private final GameModel model;
     private final Map<String, TextureRegion> textures;
     private final IsometricProjection projection;
     private final OrthographicCamera camera;
+    private final TextureRegion[][][] cachedLayers;
 
     /**
-     * Creates the isometric map view and registers it as an observer of the model.
+     * Creates the map view and populates the initial texture cache from the model.
      *
      * @param model      the game model to read tile data from (never modified here)
      * @param textures   texture lookup keyed by ground id and element id
      * @param projection shared isometric grid-to-world converter
-     * @throws NullPointerException if any argument is {@code null}
+     * @throws NullPointerException  if any argument is {@code null}
+     * @throws IllegalStateException if a ground or element id has no matching texture
      */
     public IsometricMapView(GameModel model,
                             Map<String, TextureRegion> textures,
@@ -40,29 +42,32 @@ public class IsometricMapView implements Observer {
         this.model = Objects.requireNonNull(model, "model must not be null");
         this.textures = Objects.requireNonNull(textures, "textures must not be null");
         this.projection = Objects.requireNonNull(projection, "projection must not be null");
-        this.camera = new OrthographicCamera(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
-        this.model.addObserver(this);
+        this.camera = new OrthographicCamera(
+            Math.max(1, Gdx.graphics.getWidth()),
+            Math.max(1, Gdx.graphics.getHeight()));
+        this.cachedLayers = new TextureRegion[3][model.getMapWidth()][model.getMapHeight()];
+
+        refreshCache();
         centerCamera();
     }
 
     /**
-     * Called by {@link GameModel} whenever the game state changes.
-     * <p>
-     * Because LibGDX clears and redraws the screen on every frame, {@link #render(SpriteBatch)}
-     * always reads the latest state directly from the model.
+     * Rebuilds the cached texture grid from {@link GameModel} whenever the model
+     * notifies a state change.
+     *
+     * @throws IllegalStateException if a ground or element id has no matching texture
      */
     @Override
     public void update() {
-        // Nothing to cache: render() reads the up-to-date map from GameModel every frame.
+        refreshCache();
     }
 
     /**
-     * Draws layer 0 (ground), layer 1 (infrastructure), and layer 2 (construction),
-     * sorting tiles back-to-front within each pass.
+     * Draws layer 0 (ground), layer 1 (infrastructure), and layer 2 (construction)
+     * from the cached texture grid, back-to-front within each layer.
      *
      * @param batch the shared {@link SpriteBatch} owned by {@code UrbanisGame}
-     * @throws NullPointerException  if {@code batch} is {@code null}
-     * @throws IllegalStateException if a ground or element id has no matching texture
+     * @throws NullPointerException if {@code batch} is {@code null}
      */
     public void render(SpriteBatch batch) {
         Objects.requireNonNull(batch, "batch must not be null");
@@ -94,19 +99,23 @@ public class IsometricMapView implements Observer {
     }
 
     /**
-     * Centers the camera on the middle of the isometric diamond grid.
+     * Centers the camera on the middle of the logical isometric diamond grid.
      */
     public void centerCamera() {
-        int width = model.getMapWidth();
-        int height = model.getMapHeight();
-        if (width == 0 || height == 0) {
+        int width = cachedLayers[0].length;
+        if (width == 0) {
+            return;
+        }
+        int height = cachedLayers[0][0].length;
+        if (height == 0) {
             return;
         }
         float halfWidth = projection.getTileWidth() / 2f;
         float halfHeight = projection.getTileHeight() / 2f;
-        float centerX = (width - height) * halfWidth / 2f;
-        float centerY = -(width + height - 2) * halfHeight / 2f;
-        camera.position.set(centerX, centerY, 0f);
+        camera.position.set(
+            (width - height) * halfWidth / 2f,
+            -(width + height - 2) * halfHeight / 2f,
+            0f);
         camera.update();
     }
 
@@ -129,33 +138,59 @@ public class IsometricMapView implements Observer {
         return projection;
     }
 
+    private void refreshCache() {
+        int width = cachedLayers[0].length;
+        if (width == 0) {
+            return;
+        }
+        int height = cachedLayers[0][0].length;
+        for (int x = 0; x < width; x++) {
+            for (int y = 0; y < height; y++) {
+                cachedLayers[0][x][y] = getRequiredRegion(model.getGround(x, y));
+
+                PlaceableElement layer1 = model.getElement(x, y, 1);
+                cachedLayers[1][x][y] = (layer1 == null) ? null : getRequiredRegion(layer1.getId());
+
+                PlaceableElement layer2 = model.getElement(x, y, 2);
+                cachedLayers[2][x][y] = (layer2 == null) ? null : getRequiredRegion(layer2.getId());
+            }
+        }
+    }
+
     private void renderLayer(SpriteBatch batch, int layer) {
-        int width = model.getMapWidth();
-        int height = model.getMapHeight();
+        int width = cachedLayers[layer].length;
+        if (width == 0) {
+            return;
+        }
+        int height = cachedLayers[layer][0].length;
+        if (height == 0) {
+            return;
+        }
         // Draw back-to-front by diagonal (x + y ascending = worldY descending).
         for (int sum = 0; sum <= width + height - 2; sum++) {
             int startX = Math.max(0, sum - height + 1);
             int endX = Math.min(width - 1, sum);
             for (int x = startX; x <= endX; x++) {
                 int y = sum - x;
-                if (layer == 0) {
-                    drawTexture(batch, model.getGround(x, y), x, y);
-                } else {
-                    PlaceableElement element = model.getElement(x, y, layer);
-                    if (element != null) {
-                        drawTexture(batch, element.getId(), x, y);
-                    }
+                TextureRegion region = cachedLayers[layer][x][y];
+                if (region != null) {
+                    Vector2 worldPos = projection.gridToWorld(x, y);
+                    // Ground cubes are taller than the logical diamond (e.g. 64x48 vs 64x32):
+                    // shift layer 0 down so its top face aligns with worldToGrid().
+                    float drawY = (layer == 0)
+                        ? worldPos.y - Math.max(0, region.getRegionHeight() - projection.getTileHeight())
+                        : worldPos.y;
+                    batch.draw(region, worldPos.x, drawY);
                 }
             }
         }
     }
 
-    private void drawTexture(SpriteBatch batch, String textureId, int gridX, int gridY) {
+    private TextureRegion getRequiredRegion(String textureId) {
         TextureRegion region = textures.get(textureId);
         if (region == null) {
             throw new IllegalStateException("Missing texture for id: " + textureId);
         }
-        Vector2 worldPos = projection.gridToWorld(gridX, gridY);
-        batch.draw(region, worldPos.x, worldPos.y);
+        return region;
     }
 }

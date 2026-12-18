@@ -21,14 +21,14 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Renders the game HUD (map name, gold balance, goal/victory state, dynamic
- * build menu, and refusal alerts) using only built-in LibGDX resources.
+ * Renders the game HUD (map name, gold balance, goal status, dynamic build menu,
+ * and refusal alerts) using only built-in LibGDX resources.
  * <p>
- * Implements {@link Observer} to refresh its cached display state whenever
- * {@link GameModel} notifies a change, and never calls any mutating method
- * on the model.
+ * Implements the pull-based {@link Observer} pattern: {@link #update()} refreshes
+ * the cached display state from {@link GameModel} in read-only mode.
+ * Registration via {@code model.addObserver(hudView)} is done by {@code UrbanisGame}.
  */
-public class HudView implements Observer, Disposable {
+public final class HudView implements Observer, Disposable {
     private final GameModel model;
     private final Map<String, TextureRegion> textures;
     private final OrthographicCamera camera;
@@ -41,7 +41,6 @@ public class HudView implements Observer, Disposable {
     private final List<Rectangle> buttonBounds;
 
     private final float padding = 8f;
-    private final float gap = 8f;
     private final float topBarHeight = 36f;
     private final float buttonWidth = 118f;
     private final float buttonHeight = 78f;
@@ -50,16 +49,18 @@ public class HudView implements Observer, Disposable {
     private final Color barColor = new Color(0.09f, 0.11f, 0.15f, 0.88f);
     private final Color buttonColor = new Color(0.16f, 0.19f, 0.25f, 0.92f);
     private final Color buttonDisabledColor = new Color(0.18f, 0.13f, 0.14f, 0.84f);
-    private final Color normalBorderColor = new Color(0.40f, 0.46f, 0.56f, 0.90f);
+    private final Color borderColor = new Color(0.40f, 0.46f, 0.56f, 0.90f);
     private final Color selectedBorderColor = new Color(0.98f, 0.80f, 0.25f, 1f);
-    private final Color alertBackgroundColor = new Color(0.55f, 0.14f, 0.14f, 0.92f);
-    private final Color victoryTextColor = new Color(0.45f, 0.95f, 0.55f, 1f);
-    private final Color unaffordableTextColor = new Color(1f, 0.48f, 0.48f, 1f);
-    private final Color incomeTextColor = new Color(0.58f, 0.92f, 0.62f, 1f);
+    private final Color alertBgColor = new Color(0.55f, 0.14f, 0.14f, 0.92f);
+    private final Color victoryColor = new Color(0.45f, 0.95f, 0.55f, 1f);
+    private final Color errorColor = new Color(1f, 0.48f, 0.48f, 1f);
+    private final Color incomeColor = new Color(0.58f, 0.92f, 0.62f, 1f);
+    private final Color hintColor = new Color(0.75f, 0.80f, 0.88f, 1f);
+    private final Color disabledTextColor = new Color(0.82f, 0.82f, 0.82f, 1f);
+    private final Color disabledIconColor = new Color(0.65f, 0.65f, 0.65f, 0.85f);
 
     private int viewportWidth;
     private int viewportHeight;
-
     private int cachedBalance;
     private int cachedGoalBalance;
     private boolean cachedGoalReached;
@@ -70,9 +71,9 @@ public class HudView implements Observer, Disposable {
     private float messageTimeLeft;
 
     /**
-     * Creates the HUD view and registers it as an observer of the model.
+     * Creates the HUD view and loads the initial display state from the model.
      *
-     * @param model    the game model to observe in read-only mode
+     * @param model    the game model to read in read-only mode
      * @param textures texture lookup keyed by element id for menu icons
      * @throws NullPointerException if {@code model} or {@code textures} is {@code null}
      */
@@ -99,12 +100,11 @@ public class HudView implements Observer, Disposable {
         this.buttonBounds = new ArrayList<>();
 
         refreshFromModel();
-        this.model.addObserver(this);
     }
 
     /**
-     * Called by {@link GameModel} after every state change (construction,
-     * destruction, or income payment). Re-reads the values displayed by the HUD.
+     * Refreshes cached balance, goal state, and button affordability whenever
+     * {@link GameModel} notifies a state change.
      */
     @Override
     public void update() {
@@ -119,7 +119,12 @@ public class HudView implements Observer, Disposable {
      */
     public void render(SpriteBatch batch) {
         Objects.requireNonNull(batch, "batch must not be null");
-        updateMessageTimer(Gdx.graphics.getDeltaTime());
+        if (messageTimeLeft > 0f) {
+            messageTimeLeft -= Gdx.graphics.getDeltaTime();
+            if (messageTimeLeft <= 0f) {
+                clearMessage();
+            }
+        }
 
         camera.update();
         batch.setProjectionMatrix(camera.combined);
@@ -127,7 +132,11 @@ public class HudView implements Observer, Disposable {
         try {
             renderTopBar(batch);
             renderStatusMessage(batch);
-            renderBuildMenu(batch);
+            int count = Math.min(buttonBounds.size(), cachedPrototypes.size());
+            for (int i = 0; i < count; i++) {
+                PlaceableElement element = cachedPrototypes.get(i);
+                drawButton(batch, element, buttonBounds.get(i), affordableFlags.get(i));
+            }
         } finally {
             batch.setColor(Color.WHITE);
             font.setColor(Color.WHITE);
@@ -137,7 +146,7 @@ public class HudView implements Observer, Disposable {
     }
 
     /**
-     * Updates the screen-space camera and button positions when the window resizes.
+     * Updates the screen-space camera and button layout on window resize.
      *
      * @param width  new window width in pixels
      * @param height new window height in pixels
@@ -153,12 +162,12 @@ public class HudView implements Observer, Disposable {
     }
 
     /**
-     * Returns the identifier of the build-menu button containing the given
-     * LibGDX screen coordinates (origin at the top-left corner).
+     * Returns the element id of the build button under the given LibGDX screen
+     * coordinates (origin at top-left), or {@code null} if none was hit.
      *
      * @param screenX pointer X coordinate in window pixels
      * @param screenY pointer Y coordinate in window pixels (top-down)
-     * @return the element id of the clicked button, or {@code null} if none was hit
+     * @return clicked element id, or {@code null}
      */
     public String getPrototypeIdAt(int screenX, int screenY) {
         float hudY = viewportHeight - screenY;
@@ -172,21 +181,12 @@ public class HudView implements Observer, Disposable {
     }
 
     /**
-     * Highlights the button corresponding to the currently selected element.
+     * Highlights the button matching the element currently selected by the controller.
      *
-     * @param elementId element identifier to highlight, or {@code null} for no selection
+     * @param elementId element id to highlight, or {@code null} for no selection
      */
     public void setSelectedElementId(String elementId) {
         this.selectedElementId = elementId;
-    }
-
-    /**
-     * Returns the identifier currently highlighted in the build menu.
-     *
-     * @return selected element id, or {@code null} if none
-     */
-    public String getSelectedElementId() {
-        return selectedElementId;
     }
 
     /**
@@ -213,21 +213,7 @@ public class HudView implements Observer, Disposable {
     }
 
     /**
-     * Displays a temporary alert message below the top bar.
-     *
-     * @param message text to show, or {@code null}/empty to clear it
-     */
-    public void showMessage(String message) {
-        if (message == null || message.isEmpty()) {
-            clearMessage();
-            return;
-        }
-        this.statusMessage = message;
-        this.messageTimeLeft = messageDuration;
-    }
-
-    /**
-     * Hides the current alert message immediately.
+     * Hides the current refusal alert immediately.
      */
     public void clearMessage() {
         this.statusMessage = null;
@@ -241,6 +227,11 @@ public class HudView implements Observer, Disposable {
     public void dispose() {
         font.dispose();
         whitePixel.dispose();
+    }
+
+    private void showMessage(String message) {
+        this.statusMessage = message;
+        this.messageTimeLeft = messageDuration;
     }
 
     private void refreshFromModel() {
@@ -265,52 +256,33 @@ public class HudView implements Observer, Disposable {
         for (int i = 0; i < cachedPrototypes.size(); i++) {
             if (x + buttonWidth > viewportWidth - padding && x > padding) {
                 x = padding;
-                y += buttonHeight + gap;
+                y += buttonHeight + padding;
             }
             buttonBounds.add(new Rectangle(x, y, buttonWidth, buttonHeight));
-            x += buttonWidth + gap;
-        }
-    }
-
-    private void updateMessageTimer(float deltaSeconds) {
-        if (messageTimeLeft > 0f) {
-            messageTimeLeft -= deltaSeconds;
-            if (messageTimeLeft <= 0f) {
-                clearMessage();
-            }
+            x += buttonWidth + padding;
         }
     }
 
     private void renderTopBar(SpriteBatch batch) {
         float barY = viewportHeight - topBarHeight;
         drawRect(batch, 0f, barY, viewportWidth, topBarHeight, barColor);
-        drawRect(batch, 0f, barY, viewportWidth, 1f, normalBorderColor);
+        drawRect(batch, 0f, barY, viewportWidth, 1f, borderColor);
 
         font.getData().setScale(1f);
         font.setColor(Color.WHITE);
-
         String title = (cachedMapName == null || cachedMapName.isEmpty()) ? "Urbanis" : cachedMapName;
         String goldText = cachedGoalBalance > 0
             ? "Gold: " + cachedBalance + " / " + cachedGoalBalance
             : "Gold: " + cachedBalance;
         String leftText = title + "   |   " + goldText;
-
         layout.setText(font, leftText);
         float textY = barY + (topBarHeight + layout.height) / 2f;
         font.draw(batch, leftText, padding + 4f, textY);
 
         if (cachedGoalReached) {
-            String winText = "Goal reached!";
-            font.setColor(victoryTextColor);
-            layout.setText(font, winText);
-            font.draw(batch, winText, viewportWidth - layout.width - padding - 4f, textY);
-            font.setColor(Color.WHITE);
+            drawRightText(batch, "Goal reached!", victoryColor, textY);
         } else if (viewportWidth >= 560) {
-            String hintText = "Left click: build  |  Right click: destroy";
-            layout.setText(font, hintText);
-            font.setColor(0.75f, 0.80f, 0.88f, 1f);
-            font.draw(batch, hintText, viewportWidth - layout.width - padding - 4f, textY);
-            font.setColor(Color.WHITE);
+            drawRightText(batch, "Left click: build  |  Right click: destroy", hintColor, textY);
         }
     }
 
@@ -325,8 +297,8 @@ public class HudView implements Observer, Disposable {
         float boxX = (viewportWidth - boxWidth) / 2f;
         float boxY = viewportHeight - topBarHeight - padding - boxHeight;
 
-        drawRect(batch, boxX, boxY, boxWidth, boxHeight, alertBackgroundColor);
-        drawBorder(batch, boxX, boxY, boxWidth, boxHeight, 1f, unaffordableTextColor);
+        drawRect(batch, boxX, boxY, boxWidth, boxHeight, alertBgColor);
+        drawBorder(batch, boxX, boxY, boxWidth, boxHeight, 1f, errorColor);
 
         font.setColor(Color.WHITE);
         String fitted = fitText(statusMessage, boxWidth - 16f);
@@ -335,65 +307,46 @@ public class HudView implements Observer, Disposable {
             boxY + (boxHeight + layout.height) / 2f);
     }
 
-    private void renderBuildMenu(SpriteBatch batch) {
-        int count = Math.min(cachedPrototypes.size(), buttonBounds.size());
-        for (int i = 0; i < count; i++) {
-            PlaceableElement element = cachedPrototypes.get(i);
-            Rectangle rect = buttonBounds.get(i);
-            boolean affordable = affordableFlags.get(i);
-            boolean selected = element.getId().equals(selectedElementId);
-            drawButton(batch, element, rect, affordable, selected);
-        }
-    }
+    private void drawButton(SpriteBatch batch, PlaceableElement element, Rectangle rect, boolean affordable) {
+        boolean selected = element.getId().equals(selectedElementId);
+        drawRect(batch, rect.x, rect.y, rect.width, rect.height, affordable ? buttonColor : buttonDisabledColor);
+        drawBorder(batch, rect.x, rect.y, rect.width, rect.height,
+            selected ? 3f : 1f, selected ? selectedBorderColor : borderColor);
 
-    private void drawButton(SpriteBatch batch, PlaceableElement element,
-                            Rectangle rect, boolean affordable, boolean selected) {
-        Color bg = affordable ? buttonColor : buttonDisabledColor;
-        drawRect(batch, rect.x, rect.y, rect.width, rect.height, bg);
-
-        Color border = selected ? selectedBorderColor : normalBorderColor;
-        float borderThickness = selected ? 3f : 1f;
-        drawBorder(batch, rect.x, rect.y, rect.width, rect.height, borderThickness, border);
-
-        // Draw texture preview while preserving its aspect ratio.
         TextureRegion region = textures.get(element.getId());
         if (region != null) {
-            float maxIconWidth = 44f;
-            float maxIconHeight = 30f;
-            float texWidth = Math.max(1, region.getRegionWidth());
-            float texHeight = Math.max(1, region.getRegionHeight());
-            float scale = Math.min(maxIconWidth / texWidth, maxIconHeight / texHeight);
-            float drawWidth = texWidth * scale;
-            float drawHeight = texHeight * scale;
-            float iconX = rect.x + (rect.width - drawWidth) / 2f;
-            float iconY = rect.y + 40f + (32f - drawHeight) / 2f;
-            batch.setColor(affordable ? Color.WHITE : new Color(0.65f, 0.65f, 0.65f, 0.85f));
-            batch.draw(region, iconX, iconY, drawWidth, drawHeight);
+            float scale = Math.min(44f / Math.max(1, region.getRegionWidth()),
+                30f / Math.max(1, region.getRegionHeight()));
+            float drawW = region.getRegionWidth() * scale;
+            float drawH = region.getRegionHeight() * scale;
+            batch.setColor(affordable ? Color.WHITE : disabledIconColor);
+            batch.draw(region, rect.x + (rect.width - drawW) / 2f,
+                rect.y + 40f + (32f - drawH) / 2f, drawW, drawH);
             batch.setColor(Color.WHITE);
         }
 
-        // Draw element id.
         font.getData().setScale(0.85f);
-        font.setColor(affordable ? Color.WHITE : new Color(0.82f, 0.82f, 0.82f, 1f));
-        String label = fitText(element.getId(), rect.width - 10f);
-        layout.setText(font, label);
-        font.draw(batch, label, rect.x + (rect.width - layout.width) / 2f, rect.y + 35f);
+        font.setColor(affordable ? Color.WHITE : disabledTextColor);
+        drawCenteredText(batch, fitText(element.getId(), rect.width - 10f), rect, rect.y + 35f);
 
-        // Draw price (and passive income when strictly positive).
         font.getData().setScale(0.80f);
-        String costText = element.getIncome() > 0
+        String cost = element.getIncome() > 0
             ? element.getPrice() + "g (+" + element.getIncome() + ")"
             : element.getPrice() + "g";
-        costText = fitText(costText, rect.width - 10f);
-        if (!affordable) {
-            font.setColor(unaffordableTextColor);
-        } else if (element.getIncome() > 0) {
-            font.setColor(incomeTextColor);
-        } else {
-            font.setColor(Color.WHITE);
-        }
-        layout.setText(font, costText);
-        font.draw(batch, costText, rect.x + (rect.width - layout.width) / 2f, rect.y + 18f);
+        font.setColor(!affordable ? errorColor : (element.getIncome() > 0 ? incomeColor : Color.WHITE));
+        drawCenteredText(batch, fitText(cost, rect.width - 10f), rect, rect.y + 18f);
+    }
+
+    private void drawRightText(SpriteBatch batch, String text, Color color, float textY) {
+        font.setColor(color);
+        layout.setText(font, text);
+        font.draw(batch, text, viewportWidth - layout.width - padding - 4f, textY);
+        font.setColor(Color.WHITE);
+    }
+
+    private void drawCenteredText(SpriteBatch batch, String text, Rectangle rect, float textY) {
+        layout.setText(font, text);
+        font.draw(batch, text, rect.x + (rect.width - layout.width) / 2f, textY);
     }
 
     private void drawRect(SpriteBatch batch, float x, float y, float width, float height, Color color) {
