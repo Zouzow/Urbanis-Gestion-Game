@@ -21,14 +21,22 @@ public abstract class PlaceableElement implements Cloneable {
      *
      * @param id             unique identifier (e.g., {@code "CONCRETE"}, {@code "FARM"})
      * @param price          purchase cost in golds (greater than or equal to 0)
-     * @param targetLayer    destination layer on the tile ({@code 1} or {@code 2})
+     * @param targetLayer    destination layer on the tile (at least {@code 1}; the tile checks that this layer exists)
      * @param requiredGround required terrain on layer 0 (e.g., {@code "LAND"} or {@code "WATER"})
      * @param requiredInfra  required infrastructure on layer 1 (e.g., {@code "EMPTY"}, {@code "CONCRETE"}, or {@code "BRIDGE"})
-     * @throws NullPointerException if {@code id}, {@code requiredGround}, or {@code requiredInfra} is {@code null}
+     * @throws NullPointerException     if {@code id}, {@code requiredGround}, or {@code requiredInfra} is {@code null}
+     * @throws IllegalArgumentException if {@code price} is negative or {@code targetLayer} is lower than {@code 1}
      */
-    public PlaceableElement(String id, int price, int targetLayer,
-                            String requiredGround, String requiredInfra) {
+    protected PlaceableElement(String id, int price, int targetLayer,
+                               String requiredGround, String requiredInfra) {
         this.id = Objects.requireNonNull(id, "id must not be null");
+        if (price < 0) {
+            throw new IllegalArgumentException("Price cannot be negative for element: " + id);
+        }
+        // Layer 0 is the ground, which can never be built on.
+        if (targetLayer < 1) {
+            throw new IllegalArgumentException("Target layer must be at least 1 for element: " + id);
+        }
         this.price = price;
         this.targetLayer = targetLayer;
         this.requiredGround = Objects.requireNonNull(requiredGround, "requiredGround must not be null");
@@ -43,6 +51,24 @@ public abstract class PlaceableElement implements Cloneable {
      */
     public int getIncome() {
         return 0;
+    }
+
+    /**
+     * Checks whether this element accepts the given ground and layer 1 element.
+     * <p>
+     * The element applies only its own requirements: both identifiers must match
+     * {@link #getRequiredGround()} and {@link #getRequiredInfra()} exactly (case included).
+     * Checking that the target layer and the layers above it are free is the tile's job.
+     *
+     * @param ground  the ground of the tile (layer 0), as defined in Tiled (e.g., {@code "LAND"})
+     * @param infraId the identifier of the element on layer 1, or {@code "EMPTY"} if layer 1 is empty
+     * @return {@code true} if both the ground and the layer 1 element meet this element's requirements
+     * @throws NullPointerException if {@code ground} or {@code infraId} is {@code null}
+     */
+    public boolean canBePlacedOn(String ground, String infraId) {
+        Objects.requireNonNull(ground, "ground must not be null");
+        Objects.requireNonNull(infraId, "infraId must not be null");
+        return requiredGround.equals(ground) && requiredInfra.equals(infraId);
     }
 
     /**
@@ -62,9 +88,48 @@ public abstract class PlaceableElement implements Cloneable {
         }
     }
 
-    public String getId() { return id; }
-    public int getPrice() { return price; }
-    public int getTargetLayer() { return targetLayer; }
-    public String getRequiredGround() { return requiredGround; }
-    public String getRequiredInfra() { return requiredInfra; }
+    /**
+     * Returns the unique identifier of this element, as defined in Tiled.
+     *
+     * @return the identifier (e.g., {@code "CONCRETE"})
+     */
+    public String getId() {
+        return id;
+    }
+
+    /**
+     * Returns the purchase cost of this element.
+     *
+     * @return the price in golds, greater than or equal to 0
+     */
+    public int getPrice() {
+        return price;
+    }
+
+    /**
+     * Returns the layer of the tile on which this element is placed.
+     *
+     * @return the target layer, at least 1
+     */
+    public int getTargetLayer() {
+        return targetLayer;
+    }
+
+    /**
+     * Returns the ground (layer 0) this element must be placed on.
+     *
+     * @return the required ground identifier (e.g., {@code "LAND"})
+     */
+    public String getRequiredGround() {
+        return requiredGround;
+    }
+
+    /**
+     * Returns the element that must be on layer 1 for this element to be placed.
+     *
+     * @return the required layer 1 identifier, or {@code "EMPTY"} if layer 1 must be empty
+     */
+    public String getRequiredInfra() {
+        return requiredInfra;
+    }
 }
