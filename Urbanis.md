@@ -192,11 +192,12 @@ Urbanis-Gestion-Game/
 │   │   │   └── NonIncomeElement.java <-- Couche 2 (Route, Champ, Statue), revenu = 0
 │   │   ├── factory/              <-- Patron Pluggable Factory
 │   │   │   └── PluggableFactory.java <-- Map<String, PlaceableElement> + méthode build(String id)
+│   │   ├── GameSettings.java     <-- Réglages de la partie lus dans Tiled (record validé)
 │   │   └── GameModel.java        <-- Or, timer de revenus, construct(x, y, id), destroyTopLayer(x, y)
 │   │
 │   ├── loader/                   <-- Pont entre Tiled et le jeu (Utilise LibGDX)
-│   │   ├── TiledMapLoader.java   <-- Parse le .tmx / .tsx et extrait données + textures
-│   │   └── MapLoadResult.java    <-- DTO renvoyant : GameMap + Prototypes + Map<String, TextureRegion>
+│   │   ├── TiledMapLoader.java   <-- Parse le .tmx / .tsx, remplit la factory et extrait les textures
+│   │   └── MapLoadResult.java    <-- Résultat du chargement : GameMap + PluggableFactory + GameSettings + textures
 │   │
 │   ├── view/                     <-- Rendu graphique (Implémente Observer)
 │   │   ├── IsometricMapView.java <-- Affiche les 3 couches via le dictionnaire de TextureRegion
@@ -251,6 +252,153 @@ Conséquences directes, sans cas particulier dans le code :
 - Si layer == 2 et income > 0 -> new IncomeElement(...)
 - Si layer == 2 et income == 0 -> new NonIncomeElement(...)
 
+# Contrats entre les parties
+
+Cette section fixe ce que chaque partie fournit aux autres, pour que chacun puisse coder en parallèle. Les noms et signatures ci-dessous font foi : si quelqu'un a besoin d'en changer un, il en parle au groupe **avant**, puis met cette section à jour.
+
+## Qui fait quoi
+
+| Partie | Package | Responsable |
+| :-- | :-- | :-- |
+| Entités | `model/entity` | Rémi (retouches faites par Hugo, PR #7) |
+| Factory | `model/factory` | Hugo |
+| Grille (`Tile`, `GameMap`) | `model/grid` | Enzo |
+| Modèle de jeu (`GameModel`, `GameSettings`) | `model` | Hugo |
+| Loader et contrat Tiled (`GUIDE_TILED.md`) | `loader` | Enzo |
+| Vue (carte et HUD) | `view` | Rémi |
+| Contrôleur | `controller` | *à attribuer* |
+
+## Sens des dépendances
+
+```text
+UrbanisGame ──> loader ──> model
+     │                       ▲
+     ├────> view ────────────┤   (lecture seule)
+     └────> controller ──────┘   (actions)
+```
+
+* `model` ne dépend d'aucun autre package et n'importe **rien** de LibGDX.
+* `loader`, `view` et `controller` dépendent de `model`, jamais l'inverse.
+* `view` ne fait que **lire** le modèle. Seul `controller` appelle les méthodes qui le modifient.
+* `controller` utilise aussi la classe de conversion écran ↔ grille, rangée dans `view` (voir le contrat 4).
+
+## Contrat 1 : loader → reste du jeu (Enzo)
+
+Le loader transforme une carte Tiled en objets du modèle. Le nom de la méthode de chargement et les conventions Tiled (noms des calques, propriétés des tuiles) relèvent du contrat Tiled d'Enzo et sont décrits dans `GUIDE_TILED.md`. Ce qu'il **renvoie** est fixé ici.
+
+### `MapLoadResult` (`loader`)
+
+Un `record` qui contient :
+
+| Composant | Type | Contenu |
+| :-- | :-- | :-- |
+| `map` | `GameMap` | La grille, chaque `Tile` créée avec le sol lu dans Tiled |
+| `factory` | `PluggableFactory` | **Créée et remplie par le loader** : `new PluggableFactory()`, puis un `addPrototype(...)` par élément du tileset. Pas de `Map` de prototypes à côté : la factory la contient déjà. |
+| `settings` | `GameSettings` | Les réglages de la partie (voir ci-dessous) |
+| `textures` | `Map<String, TextureRegion>` | Une texture par identifiant : chaque sol (`"LAND"`, `"WATER"`…) et chaque élément (`getId()`) |
+
+Règles :
+* Les textures dépendent de la `TiledMap` chargée : le loader **ne doit pas** appeler `dispose()` dessus pendant la partie, sinon les textures deviennent invalides. Elle est libérée par `UrbanisGame.dispose()`, à la fermeture du jeu (par exemple en la gardant aussi dans `MapLoadResult`).
+* Le loader vérifie les données de Tiled **avant** de créer les objets, et lève une `IllegalArgumentException` dont le message dit où est l'erreur : propriété manquante, couche invalide, sol inconnu, identifiant en double, revenu ou prix négatif. Exemple : « propriété `price` manquante sur la tuile 12 du tileset `urbanis` ».
+* Les réglages de la partie sont lus dans les **propriétés de la carte**, pas dans celles d'un calque.
+
+### `GameSettings` (`model`)
+
+Un `record` du modèle, créé par le loader, qui regroupe les réglages de la partie et **vérifie lui-même** leur validité. La règle « `incomeInterval` doit être strictement positif » appartient au jeu : elle est écrite dans le modèle, une seule fois.
+
+```java
+public record GameSettings(String mapName, int startingBalance, float incomeInterval, int goalBalance)
+```
+
+| Composant | Contrainte (sinon `IllegalArgumentException`) |
+| :-- | :-- |
+| `mapName` | non `null` (sinon `NullPointerException`) |
+| `startingBalance` | `>= 0` |
+| `incomeInterval` | `> 0`, en secondes |
+| `goalBalance` | `>= 0`. `0` signifie une partie sans objectif. |
+
+## Contrat 2 : `GameModel` (Hugo)
+
+`GameModel` (`model`) étend `Observable`. Il est en Java pur et ne connaît ni la vue ni le contrôleur. Il contient l'or, le temps écoulé et toutes les règles du jeu.
+
+### Création
+
+```java
+public GameModel(GameMap map, PluggableFactory factory, GameSettings settings)
+```
+
+Lève une `NullPointerException` si un paramètre est `null`. Le solde de départ vaut `settings.startingBalance()`.
+
+### Actions (appelées par le contrôleur et par `UrbanisGame`)
+
+| Méthode | Comportement |
+| :-- | :-- |
+| `boolean construct(int x, int y, String id)` | Construit l'élément `id` sur la case `(x, y)`. Renvoie `true` si la case est dans la carte, si le joueur a assez d'or et si l'élément peut être posé. Le prix n'est retiré **qu'après** une pose réussie. Sinon, renvoie `false` sans rien changer. |
+| `boolean destroyTopLayer(int x, int y)` | Détruit la couche occupée la plus haute de la case, gratuitement et sans remboursement. Renvoie `false` si la case est hors de la carte ou si ses couches 1 et 2 sont vides. |
+| `void advanceTime(float deltaSeconds)` | Fait avancer le temps. Chaque fois que `incomeInterval` secondes sont écoulées au total, le solde augmente du revenu de toute la carte. Le temps qui dépasse est conservé pour le cycle suivant. |
+
+Erreurs :
+* un `id` qu'aucun prototype ne porte est une erreur de programmation : `IllegalArgumentException` (levée par la factory). C'est vrai pour toutes les méthodes qui prennent un `id`, questions comprises ;
+* `advanceTime` avec un temps négatif : `IllegalArgumentException`.
+
+Un refus normal du jeu (clic hors de la carte, pas assez d'or, case occupée) n'est **pas** une exception : la méthode renvoie `false`.
+
+### Questions (pour le HUD et le contrôleur)
+
+Elles ne modifient rien. Le HUD les utilise pour afficher la raison d'un refus, sans enum de résultat.
+
+| Méthode | Renvoie `true` si… |
+| :-- | :-- |
+| `boolean isInside(int x, int y)` | la case existe dans la carte |
+| `boolean canAfford(String id)` | le solde couvre le prix de l'élément `id` |
+| `boolean canBuildAt(int x, int y, String id)` | l'élément `id` peut être posé sur la case selon les règles des couches (l'or n'est pas pris en compte). Renvoie `false` si la case est hors de la carte. |
+| `boolean isGoalReached()` | la partie a un objectif (`goalBalance > 0`) et le solde l'a atteint. La partie continue ensuite : c'est la vue qui affiche la victoire. |
+
+`construct(x, y, id)` réussit donc exactement quand `isInside`, `canAfford` et `canBuildAt` sont vrais.
+
+### Lecture de l'état (pour la vue)
+
+La vue lit tout par `GameModel`, sans accès direct au `GameMap` ni aux `Tile` : elle ne peut donc pas modifier la carte en contournant l'or et les règles.
+
+| Méthode | Renvoie |
+| :-- | :-- |
+| `int getBalance()` | le solde actuel |
+| `int getGoalBalance()` | l'objectif (`0` si aucun) |
+| `String getMapName()` | le nom de la carte |
+| `int getMapWidth()`, `int getMapHeight()` | la taille de la carte, en cases |
+| `String getGround(int x, int y)` | le sol de la case (couche 0) |
+| `PlaceableElement getElement(int x, int y, int layer)` | l'élément de la couche `layer` (`1` ou `2`), ou `null` si elle est vide. Sans risque : un `PlaceableElement` ne peut pas être modifié. |
+| `Collection<PlaceableElement> getPrototypes()` | les éléments constructibles, en lecture seule, dans l'ordre du tileset (menu de construction) |
+
+`getGround` et `getElement` lèvent une `IndexOutOfBoundsException` si la case est hors de la carte (comme `GameMap.getTile`) : la vue ne parcourt que `0 <= x < getMapWidth()` et `0 <= y < getMapHeight()`. `getElement` lève une `IllegalArgumentException` si la couche n'existe pas (comme `Tile.getElement`).
+
+### Notifications (patron Observer)
+
+`GameModel` appelle `notifyObservers()` après chaque changement d'état : une construction réussie, une destruction réussie, un revenu encaissé. Un refus ne notifie personne.
+
+`Observer.update()` ne transmet aucune donnée : chaque observateur relit ce dont il a besoin avec les méthodes de lecture ci-dessus.
+
+## Contrat 3 : vue (Rémi)
+
+* `IsometricMapView` et `HudView` (`view`) implémentent `Observer`, et s'inscrivent avec `model.addObserver(this)`.
+* Elles ne lisent le modèle qu'avec les méthodes de lecture et de question de `GameModel`. Elles n'appellent **jamais** `construct`, `destroyTopLayer` ni `advanceTime`.
+* La texture d'une case se trouve dans `textures` avec la clé `getGround(x, y)`, puis `getElement(x, y, layer).getId()` pour chaque couche occupée. On dessine le sol, puis la couche 1, puis la couche 2, et les cases du fond avant celles du devant.
+* Aucune règle du jeu dans la vue : pour savoir pourquoi une construction est refusée, le HUD appelle `isInside`, `canAfford` et `canBuildAt`.
+
+## Contrat 4 : contrôleur (*à attribuer*)
+
+* `GameController` (`controller`) reçoit les entrées de LibGDX, convertit un clic à l'écran en case `(x, y)` de la grille isométrique, puis appelle `construct(x, y, id)` ou `destroyTopLayer(x, y)`.
+* Il retient l'élément choisi dans le menu de construction (son `id`).
+* La conversion entre écran et grille sert aussi à la vue (dans l'autre sens) : elle est écrite **une seule fois**, dans une classe du package `view` que le contrôleur utilise aussi.
+
+## Contrat 5 : assemblage dans `UrbanisGame`
+
+`UrbanisGame` est le seul endroit qui connaît toutes les parties :
+
+1. `create()` : charge la carte avec le loader, crée `new GameModel(result.map(), result.factory(), result.settings())`, crée les vues et le contrôleur, puis inscrit les vues comme observateurs du modèle.
+2. `render()` : appelle `model.advanceTime(Gdx.graphics.getDeltaTime())`, puis dessine les vues.
+3. `dispose()` : libère les ressources LibGDX (textures, carte Tiled, `SpriteBatch`…).
+
 # Décisions prises
 
 * Le projet est en **Java 21**.
@@ -260,4 +408,5 @@ Conséquences directes, sans cas particulier dans le code :
 * Un seul couple `requiredGround` / `requiredInfra` par élément : une route sur terre et une route sur pont sont deux prototypes (deux textures dans Tiled).
 * `PlaceableElement` vérifie elle-même ses règles avec `canBePlacedOn(String ground, String infraId)`. `Tile` vérifie que la couche visée et toutes celles au-dessus sont vides, puis range l'élément selon `getTargetLayer()` (voir « Ranger un élément dans la bonne couche de `Tile` »).
 * `construct` renvoie un `boolean`. Le HUD trouve la raison d'un refus avec `canAfford(id)`, `canBuildAt(x, y, id)` et `isInside(x, y)`.
+* Le loader crée et remplit la `PluggableFactory` puis la renvoie dans `MapLoadResult`, avec la `GameMap`, les `GameSettings` et les textures. La vue lit l'état uniquement par `GameModel` (voir « Contrats entre les parties »).
 * Chaque modification du projet est notée dans la section « Suivi des modifications » de `Compte_Rendu.md`.
