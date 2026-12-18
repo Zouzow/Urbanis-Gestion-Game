@@ -314,8 +314,10 @@ public record GameSettings(String mapName, int startingBalance, float incomeInte
 | :-- | :-- |
 | `mapName` | non `null` (sinon `NullPointerException`) |
 | `startingBalance` | `>= 0` |
-| `incomeInterval` | `> 0`, en secondes |
+| `incomeInterval` | `> 0` et fini (ni infini, ni `NaN`), en secondes |
 | `goalBalance` | `>= 0`. `0` signifie une partie sans objectif. |
+
+`mapName` peut être vide. La méthode `boolean hasGoal()` renvoie `true` si `goalBalance > 0` : la règle « `0` = pas d'objectif » n'est écrite qu'à cet endroit, et `GameModel.isGoalReached()` s'en sert.
 
 ## Contrat 2 : `GameModel` (Hugo)
 
