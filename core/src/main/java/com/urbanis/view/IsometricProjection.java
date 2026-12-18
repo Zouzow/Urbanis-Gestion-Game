@@ -1,0 +1,90 @@
+package com.urbanis.view;
+
+import com.badlogic.gdx.math.GridPoint2;
+import com.badlogic.gdx.math.Vector2;
+
+/**
+ * Converts between isometric grid coordinates {@code (gridX, gridY)} and
+ * LibGDX world coordinates {@code (worldX, worldY)} (Y-axis pointing up).
+ * <p>
+ * Shared by the {@code view} and {@code controller} packages so rendering
+ * and mouse picking always use the exact same projection math.
+ * <p>
+ * Convention (matches Tiled isometric layout): tile {@code (0, 0)} is at the
+ * top centered on {@code (0, 0)}; increasing {@code gridX} moves down-right
+ * and increasing {@code gridY} moves down-left.
+ */
+public final class IsometricProjection {
+    private final int tileWidth;
+    private final int tileHeight;
+    private final float halfWidth;
+    private final float halfHeight;
+
+    /**
+     * Creates a projection helper for isometric diamond tiles.
+     *
+     * @param tileWidth  width of one tile diamond in world pixels (must be positive)
+     * @param tileHeight height of one tile diamond in world pixels (must be positive)
+     * @throws IllegalArgumentException if {@code tileWidth} or {@code tileHeight} is not positive
+     */
+    public IsometricProjection(int tileWidth, int tileHeight) {
+        if (tileWidth <= 0) {
+            throw new IllegalArgumentException("tileWidth must be positive, got: " + tileWidth);
+        }
+        if (tileHeight <= 0) {
+            throw new IllegalArgumentException("tileHeight must be positive, got: " + tileHeight);
+        }
+        this.tileWidth = tileWidth;
+        this.tileHeight = tileHeight;
+        this.halfWidth = tileWidth / 2f;
+        this.halfHeight = tileHeight / 2f;
+    }
+
+    /**
+     * Converts grid coordinates into the bottom-left world position of the
+     * tile's bounding box, ready to pass to {@code SpriteBatch.draw(...)}.
+     *
+     * @param gridX column index in the map grid
+     * @param gridY row index in the map grid
+     * @return bottom-left corner {@code (x, y)} in world coordinates
+     */
+    public Vector2 gridToWorld(int gridX, int gridY) {
+        float worldX = (gridX - gridY - 1) * halfWidth;
+        float worldY = -(gridX + gridY + 1) * halfHeight;
+        return new Vector2(worldX, worldY);
+    }
+
+    /**
+     * Converts LibGDX world coordinates (e.g., after {@code camera.unproject(...)})
+     * into the grid coordinates of the tile diamond containing that point.
+     *
+     * @param worldX horizontal position in world coordinates
+     * @param worldY vertical position in world coordinates (Y-up)
+     * @return grid coordinates {@code (x, y)}; may be outside map bounds
+     */
+    public GridPoint2 worldToGrid(float worldX, float worldY) {
+        double normX = worldX / halfWidth;
+        double normY = -worldY / halfHeight;
+        int gridX = (int) Math.floor((normX + normY) * 0.5 + 0.5);
+        int gridY = (int) Math.floor((normY - normX) * 0.5 + 0.5);
+        return new GridPoint2(gridX, gridY);
+    }
+
+    /**
+     * Returns the width of one tile diamond in pixels.
+     *
+     * @return tile width, greater than 0
+     */
+    public int getTileWidth() {
+        return tileWidth;
+    }
+
+    /**
+     * Returns the height of one tile diamond in pixels.
+     *
+     * @return tile height, greater than 0
+     */
+    public int getTileHeight() {
+        return tileHeight;
+    }
+}
