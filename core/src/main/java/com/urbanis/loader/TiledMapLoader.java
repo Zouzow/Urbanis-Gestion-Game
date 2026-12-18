@@ -15,6 +15,7 @@ import com.urbanis.model.entity.IncomeElement;
 import com.urbanis.model.entity.Infrastructure;
 import com.urbanis.model.entity.NonIncomeElement;
 import com.urbanis.model.entity.PlaceableElement;
+import com.urbanis.model.factory.PluggableFactory;
 import com.urbanis.model.grid.GameMap;
 import com.urbanis.model.grid.Tile;
 import java.util.HashMap;
@@ -25,7 +26,8 @@ import java.util.Set;
 
 /**
  * Loads isometric Tiled (.tmx) maps and converts them into a {@link MapLoadResult}
- * containing the domain {@link GameMap}, element prototypes, and textures.
+ * containing the domain {@link GameMap}, a populated {@link PluggableFactory},
+ * textures, and tile dimensions.
  */
 public final class TiledMapLoader {
 
@@ -46,28 +48,33 @@ public final class TiledMapLoader {
     }
 
     /**
-     * Loads a .tmx map from {@code assets/} and builds the game map, prototypes, and textures.
+     * Loads a .tmx map from {@code assets/} and builds the game map, factory, and textures.
      *
-     * @param filePath       relative path from {@code assets/} (e.g., {@code "maps/default_map.tmx"})
+     * @param filePath        relative path from {@code assets/} (e.g., {@code "maps/first_test.tmx"})
      * @param groundLayerName name of the ground layer (layer 0) in Tiled
-     * @return a {@link MapLoadResult} ready to wire into the model and view
+     * @return a {@link MapLoadResult} ready to wire into the model, view, and controller
      * @throws IllegalArgumentException if the path, layer, or tile definitions are invalid
      */
     public MapLoadResult load(String filePath, String groundLayerName) {
         TiledMap tiledMap = loadRawMap(filePath);
         try {
-            Map<String, PlaceableElement> prototypes = new HashMap<>();
+            PluggableFactory factory = new PluggableFactory();
             Map<String, TextureRegion> textures = new HashMap<>();
             Set<String> availableGrounds = new HashSet<>();
 
-            parseTilesets(tiledMap, prototypes, textures, availableGrounds);
+            parseTilesets(tiledMap, factory, textures, availableGrounds);
 
-            GameMap gameMap = buildGameMap(tiledMap, groundLayerName, availableGrounds);
-            validatePrototypeGrounds(prototypes, availableGrounds);
+            TiledMapTileLayer groundLayer = resolveTileLayer(tiledMap, groundLayerName);
+            GameMap gameMap = buildGameMap(groundLayer, availableGrounds);
+            validatePrototypeGrounds(factory, availableGrounds);
 
-            return new MapLoadResult(gameMap, prototypes, textures);
-        } finally {
+            int tileWidth = (int) groundLayer.getTileWidth();
+            int tileHeight = (int) groundLayer.getTileHeight();
+
+            return new MapLoadResult(gameMap, factory, textures, tileWidth, tileHeight, tiledMap);
+        } catch (RuntimeException e) {
             tiledMap.dispose();
+            throw e;
         }
     }
 
@@ -84,16 +91,33 @@ public final class TiledMapLoader {
         try {
             return tmxMapLoader.load(filePath, parameters);
         } catch (GdxRuntimeException e) {
-            throw new RuntimeException("Failed to load Tiled map: " + filePath, e);
+            throw new IllegalStateException("Failed to load Tiled map: " + filePath, e);
         }
     }
 
     /**
-     * Extracts textures, ground identifiers, and {@link PlaceableElement} prototypes from tilesets.
+     * Retrieves the named layer and ensures it is a {@link TiledMapTileLayer}.
+     */
+    private TiledMapTileLayer resolveTileLayer(TiledMap tiledMap, String groundLayerName) {
+        Objects.requireNonNull(groundLayerName, "Ground layer name cannot be null.");
+        MapLayer rawLayer = tiledMap.getLayers().get(groundLayerName);
+        if (rawLayer == null) {
+            throw new IllegalArgumentException("Tile layer not found: " + groundLayerName);
+        }
+        try {
+            return (TiledMapTileLayer) rawLayer;
+        } catch (ClassCastException e) {
+            throw new IllegalArgumentException(
+                "Layer is not a tile layer: " + groundLayerName, e);
+        }
+    }
+
+    /**
+     * Extracts textures, ground identifiers, and registers prototypes into the factory.
      */
     private void parseTilesets(
         TiledMap tiledMap,
-        Map<String, PlaceableElement> prototypes,
+        PluggableFactory factory,
         Map<String, TextureRegion> textures,
         Set<String> availableGrounds
     ) {
@@ -111,13 +135,16 @@ public final class TiledMapLoader {
                 }
 
                 Integer layer = props.get("layer", Integer.class);
-                if (layer == null || layer == 0) {
+                if (layer == null) {
+                    continue;
+                }
+                if (layer == 0) {
                     availableGrounds.add(id);
                     continue;
                 }
 
                 PlaceableElement prototype = createPrototype(id, layer, props);
-                prototypes.put(id, prototype);
+                factory.addPrototype(prototype);
             }
         }
     }
@@ -127,14 +154,20 @@ public final class TiledMapLoader {
      */
     private PlaceableElement createPrototype(String id, int layer, MapProperties props) {
         int price = props.get("price", 0, Integer.class);
-        String requiredGround = requireNonBlank(props.get("requiredGround", String.class), id, "requiredGround");
+        if (price < 0) {
+            throw new IllegalArgumentException("Price cannot be negative for element: " + id);
+        }
+
+        String requiredGround = requireNonBlank(
+            props.get("requiredGround", String.class), id, "requiredGround");
 
         if (layer == 1) {
             return new Infrastructure(id, price, requiredGround);
         }
 
         if (layer == 2) {
-            String requiredInfra = requireNonBlank(props.get("requiredInfra", String.class), id, "requiredInfra");
+            String requiredInfra = requireNonBlank(
+                props.get("requiredInfra", String.class), id, "requiredInfra");
             int income = props.get("income", 0, Integer.class);
             if (income > 0) {
                 return new IncomeElement(id, price, requiredGround, requiredInfra, income);
@@ -145,23 +178,17 @@ public final class TiledMapLoader {
             throw new IllegalArgumentException("Income cannot be negative for element: " + id);
         }
 
-        throw new IllegalArgumentException("Invalid target layer (" + layer + ") for element: " + id);
+        throw new IllegalArgumentException(
+            "Invalid target layer (" + layer + ") for element: " + id);
     }
 
     /**
      * Builds the domain {@link GameMap} from the ground layer, filling empty cells with default water.
      */
     private GameMap buildGameMap(
-        TiledMap tiledMap,
-        String groundLayerName,
+        TiledMapTileLayer layer,
         Set<String> availableGrounds
     ) {
-        Objects.requireNonNull(groundLayerName, "Ground layer name cannot be null.");
-        MapLayer rawLayer = tiledMap.getLayers().get(groundLayerName);
-        if (!(rawLayer instanceof TiledMapTileLayer layer)) {
-            throw new IllegalArgumentException("Tile layer not found or invalid type: " + groundLayerName);
-        }
-
         int width = layer.getWidth();
         int height = layer.getHeight();
         Tile[][] tiles = new Tile[width][height];
@@ -190,10 +217,10 @@ public final class TiledMapLoader {
      * Ensures every prototype references a ground type that exists in the loaded map/tilesets.
      */
     private void validatePrototypeGrounds(
-        Map<String, PlaceableElement> prototypes,
+        PluggableFactory factory,
         Set<String> availableGrounds
     ) {
-        for (PlaceableElement element : prototypes.values()) {
+        for (PlaceableElement element : factory.getPrototypes()) {
             String requiredGround = element.getRequiredGround();
             if (!availableGrounds.contains(requiredGround)) {
                 throw new IllegalArgumentException(
