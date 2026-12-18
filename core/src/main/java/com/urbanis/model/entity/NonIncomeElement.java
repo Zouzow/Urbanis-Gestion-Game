@@ -13,6 +13,8 @@ public class NonIncomeElement extends PlaceableElement {
      * @param price          purchase cost in golds (greater than or equal to 0)
      * @param requiredGround required terrain on layer 0 ({@code "LAND"} or {@code "WATER"})
      * @param requiredInfra  required infrastructure on layer 1 ({@code "EMPTY"}, {@code "CONCRETE"}, or {@code "BRIDGE"})
+     * @throws NullPointerException     if {@code id}, {@code requiredGround}, or {@code requiredInfra} is {@code null}
+     * @throws IllegalArgumentException if {@code price} is negative
      */
     public NonIncomeElement(String id, int price, String requiredGround,
                             String requiredInfra) {

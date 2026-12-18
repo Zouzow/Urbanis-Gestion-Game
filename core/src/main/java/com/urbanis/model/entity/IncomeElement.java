@@ -14,11 +14,16 @@ public class IncomeElement extends PlaceableElement {
      * @param price          purchase cost in golds (greater than or equal to 0)
      * @param requiredGround required terrain on layer 0 ({@code "LAND"} or {@code "WATER"})
      * @param requiredInfra  required infrastructure on layer 1 ({@code "EMPTY"}, {@code "CONCRETE"}, or {@code "BRIDGE"})
-     * @param income         amount of golds generated per cycle
+     * @param income         amount of golds generated per cycle (greater than or equal to 0)
+     * @throws NullPointerException     if {@code id}, {@code requiredGround}, or {@code requiredInfra} is {@code null}
+     * @throws IllegalArgumentException if {@code price} or {@code income} is negative
      */
     public IncomeElement(String id, int price, String requiredGround,
                          String requiredInfra, int income) {
         super(id, price, 2, requiredGround, requiredInfra);
+        if (income < 0) {
+            throw new IllegalArgumentException("Income cannot be negative for element: " + id);
+        }
         this.income = income;
     }
 
