@@ -532,4 +532,6 @@ public int getTileHeight()
 * `PlaceableElement` vérifie elle-même ses règles avec `canBePlacedOn(String ground, String infraId)`. `Tile` vérifie que la couche visée et toutes celles au-dessus sont vides, puis range l'élément selon `getTargetLayer()` (voir « Ranger un élément dans la bonne couche de `Tile` »).
 * `construct` renvoie un `boolean`. Le HUD trouve la raison d'un refus avec `canAfford(id)`, `canBuildAt(x, y, id)` et `isInside(x, y)`.
 * Le loader crée et remplit la `PluggableFactory` puis la renvoie dans `MapLoadResult`, avec la `GameMap`, les `GameSettings` et les textures. La vue lit l'état uniquement par `GameModel` (voir « Contrats entre les parties »).
+* **La carte à jouer est choisie au lancement** (`./gradlew lwjgl3:run --args="maps/ma_carte.tmx"`, chemin relatif au dossier `assets`), sans recompiler. Sans argument, le jeu lance `maps/first_test.tmx`.
+* **Le calque de sol d'une carte s'appelle `ground`** dans Tiled.
 * Chaque modification du projet est notée dans la section « Suivi des modifications » de `Compte_Rendu.md`.
