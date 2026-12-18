@@ -61,12 +61,13 @@ public final class TiledMapLoader {
             PluggableFactory factory = new PluggableFactory();
             Map<String, TextureRegion> textures = new HashMap<>();
             Set<String> availableGrounds = new HashSet<>();
+            Set<String> availableInfras = new HashSet<>();
 
-            parseTilesets(tiledMap, factory, textures, availableGrounds);
+            parseTilesets(tiledMap, factory, textures, availableGrounds, availableInfras);
 
             TiledMapTileLayer groundLayer = resolveTileLayer(tiledMap, groundLayerName);
             GameMap gameMap = buildGameMap(groundLayer, groundLayerName, availableGrounds);
-            validatePrototypeGrounds(factory, availableGrounds);
+            validatePrototypeRequirements(factory, availableGrounds, availableInfras);
 
             int tileWidth = (int) groundLayer.getTileWidth();
             int tileHeight = (int) groundLayer.getTileHeight();
@@ -124,13 +125,14 @@ public final class TiledMapLoader {
     }
 
     /**
-     * Extracts textures, ground identifiers, and registers prototypes into the factory.
+     * Extracts textures, ground/infrastructure identifiers, and registers prototypes into the factory.
      */
     private void parseTilesets(
         TiledMap tiledMap,
         PluggableFactory factory,
         Map<String, TextureRegion> textures,
-        Set<String> availableGrounds
+        Set<String> availableGrounds,
+        Set<String> availableInfras
     ) {
         for (TiledMapTileSet tileSet : tiledMap.getTileSets()) {
             String tilesetName = tileSet.getName();
@@ -165,6 +167,9 @@ public final class TiledMapLoader {
 
                 PlaceableElement prototype = createPrototype(id, layer, tile.getId(), tilesetName, props);
                 factory.addPrototype(prototype);
+                if (layer == 1) {
+                    availableInfras.add(id);
+                }
             }
         }
     }
@@ -213,6 +218,8 @@ public final class TiledMapLoader {
 
     /**
      * Builds the domain {@link GameMap} from the ground layer.
+     * Flips the Y axis because LibGDX counts {@code y = 0} from the bottom,
+     * whereas Tiled and {@code IsometricProjection} count {@code y = 0} from the top.
      * Throws if any cell is empty or its tile lacks an identifier.
      */
     private GameMap buildGameMap(
@@ -226,7 +233,8 @@ public final class TiledMapLoader {
 
         for (int x = 0; x < width; x++) {
             for (int y = 0; y < height; y++) {
-                TiledMapTileLayer.Cell cell = layer.getCell(x, y);
+                int tiledY = height - 1 - y;
+                TiledMapTileLayer.Cell cell = layer.getCell(x, tiledY);
                 if (cell == null || cell.getTile() == null) {
                     throw new IllegalArgumentException(
                         "Ground layer '" + groundLayerName + "' cell (" + x + ", " + y + ") is empty.");
@@ -246,17 +254,23 @@ public final class TiledMapLoader {
     }
 
     /**
-     * Ensures every prototype references a ground type that exists in the loaded map/tilesets.
+     * Ensures every prototype references a ground and infrastructure that exist in the loaded map/tilesets.
      */
-    private void validatePrototypeGrounds(
+    private void validatePrototypeRequirements(
         PluggableFactory factory,
-        Set<String> availableGrounds
+        Set<String> availableGrounds,
+        Set<String> availableInfras
     ) {
         for (PlaceableElement element : factory.getPrototypes()) {
             String requiredGround = element.getRequiredGround();
             if (!availableGrounds.contains(requiredGround)) {
                 throw new IllegalArgumentException(
                     "Element '" + element.getId() + "' requires unknown ground: " + requiredGround);
+            }
+            String requiredInfra = element.getRequiredInfra();
+            if (!"EMPTY".equals(requiredInfra) && !availableInfras.contains(requiredInfra)) {
+                throw new IllegalArgumentException(
+                    "Element '" + element.getId() + "' requires unknown infrastructure: " + requiredInfra);
             }
         }
     }
