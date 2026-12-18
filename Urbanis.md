@@ -192,12 +192,12 @@ Urbanis-Gestion-Game/
 │   │   │   └── NonIncomeElement.java <-- Couche 2 (Route, Champ, Statue), revenu = 0
 │   │   ├── factory/              <-- Patron Pluggable Factory
 │   │   │   └── PluggableFactory.java <-- Map<String, PlaceableElement> + méthode build(String id)
-│   │   ├── GameSettings.java     <-- Réglages de la partie lus dans Tiled (record validé)
+│   │   ├── GameSettings.java     <-- Réglages de la partie lus dans Tiled, vérifiés à la création
 │   │   └── GameModel.java        <-- Or, timer de revenus, construct(x, y, id), destroyTopLayer(x, y)
 │   │
 │   ├── loader/                   <-- Pont entre Tiled et le jeu (Utilise LibGDX)
 │   │   ├── TiledMapLoader.java   <-- Parse le .tmx / .tsx, remplit la factory et extrait les textures
-│   │   └── MapLoadResult.java    <-- Résultat du chargement : GameMap + PluggableFactory + GameSettings + textures
+│   │   └── MapLoadResult.java    <-- Résultat du chargement : GameMap + PluggableFactory + GameSettings + textures + taille des tuiles (Disposable)
 │   │
 │   ├── view/                     <-- Rendu graphique (Implémente Observer)
 │   │   ├── IsometricMapView.java <-- Affiche les 3 couches via le dictionnaire de TextureRegion
@@ -284,38 +284,57 @@ UrbanisGame ──> loader ──> model
 
 ## Contrat 1 : loader → reste du jeu (Enzo)
 
-Le loader transforme une carte Tiled en objets du modèle. Le nom de la méthode de chargement et les conventions Tiled (noms des calques, propriétés des tuiles) relèvent du contrat Tiled d'Enzo et sont décrits dans `GUIDE_TILED.md`. Ce qu'il **renvoie** est fixé ici.
+Le loader transforme une carte Tiled en objets du modèle. Les conventions Tiled (noms des calques, propriétés des tuiles) relèvent du contrat Tiled d'Enzo et sont décrites dans `GUIDE_TILED.md`. Ce que le loader **renvoie** est fixé ici.
+
+### `TiledMapLoader` (`loader`)
+
+```java
+public MapLoadResult load(String filePath, String groundLayerName)
+```
+
+* `filePath` : chemin de la carte depuis `assets/` (par exemple `"maps/first_test.tmx"`).
+* `groundLayerName` : nom du calque de tuiles qui contient le sol (couche 0).
 
 ### `MapLoadResult` (`loader`)
 
-Un `record` qui contient :
+Une classe `final` qui implémente `Disposable` (LibGDX). Elle garde la `TiledMap` chargée en attribut **privé** : les textures en dépendent, donc la carte reste en mémoire pendant toute la partie et n'est libérée que par `dispose()`.
 
-| Composant | Type | Contenu |
-| :-- | :-- | :-- |
-| `map` | `GameMap` | La grille, chaque `Tile` créée avec le sol lu dans Tiled |
-| `factory` | `PluggableFactory` | **Créée et remplie par le loader** : `new PluggableFactory()`, puis un `addPrototype(...)` par élément du tileset. Pas de `Map` de prototypes à côté : la factory la contient déjà. |
-| `settings` | `GameSettings` | Les réglages de la partie (voir ci-dessous) |
-| `textures` | `Map<String, TextureRegion>` | Une texture par identifiant : chaque sol (`"LAND"`, `"WATER"`…) et chaque élément (`getId()`) |
+| Méthode | Renvoie |
+| :-- | :-- |
+| `GameMap getGameMap()` | la grille, chaque `Tile` créée avec le sol lu dans Tiled |
+| `PluggableFactory getFactory()` | la factory **créée et remplie par le loader** : `new PluggableFactory()`, puis un `addPrototype(...)` par élément du tileset. Pas de `Map` de prototypes à côté : la factory la contient déjà. |
+| `GameSettings getSettings()` | les réglages de la partie (voir ci-dessous). **À ajouter.** |
+| `Map<String, TextureRegion> getTextures()` | une texture par identifiant, en lecture seule : chaque sol (`"LAND"`, `"WATER"`…) et chaque élément (`getId()`) |
+| `int getTileWidth()`, `int getTileHeight()` | la taille d'une tuile en pixels, lue dans le calque de sol. Elle sert à la vue et au contrôleur pour passer de l'écran à la grille. |
+| `void dispose()` | libère la `TiledMap` et ses textures. Appelée **une seule fois**, par `UrbanisGame.dispose()`, à la fermeture du jeu. |
 
-Règles :
-* Les textures dépendent de la `TiledMap` chargée : le loader **ne doit pas** appeler `dispose()` dessus pendant la partie, sinon les textures deviennent invalides. Elle est libérée par `UrbanisGame.dispose()`, à la fermeture du jeu (par exemple en la gardant aussi dans `MapLoadResult`).
-* Le loader vérifie les données de Tiled **avant** de créer les objets, et lève une `IllegalArgumentException` dont le message dit où est l'erreur : propriété manquante, couche invalide, sol inconnu, identifiant en double, revenu ou prix négatif. Exemple : « propriété `price` manquante sur la tuile 12 du tileset `urbanis` ».
-* Les réglages de la partie sont lus dans les **propriétés de la carte**, pas dans celles d'un calque.
+### Règles du loader
+
+* Si le chargement échoue, le loader libère lui-même la `TiledMap` avant de relancer l'erreur. Sinon, il ne la libère **jamais** : c'est le rôle de `MapLoadResult.dispose()`.
+* Le loader vérifie les données de Tiled et lève une `IllegalArgumentException` dont le message dit où est l'erreur (identifiant de l'élément, propriété, case). Une erreur de carte ne doit **jamais** passer sans message. En particulier :
+  * une propriété obligatoire manquante (`price`, `requiredGround`, `requiredInfra`…) est une erreur, pas une valeur par défaut ;
+  * une tuile de tileset qui a un `id` sans `layer`, ou un `layer` sans `id`, est une erreur ;
+  * une case vide dans le calque de sol est une erreur. Aucun sol n'est écrit en dur dans le Java : les sols viennent tous de Tiled ;
+  * deux éléments avec le même `id` : erreur (levée par `PluggableFactory.addPrototype`) ;
+  * un élément qui demande un sol inconnu : erreur.
+* Les réglages de la partie sont lus dans les **propriétés de la carte** (`tiledMap.getProperties()`), pas dans celles d'un calque. Une propriété manquante est une erreur. Leurs valeurs sont vérifiées par `GameSettings`, le loader n'a pas à le refaire.
 
 ### `GameSettings` (`model`)
 
-Un `record` du modèle, créé par le loader, qui regroupe les réglages de la partie et **vérifie lui-même** leur validité. La règle « `incomeInterval` doit être strictement positif » appartient au jeu : elle est écrite dans le modèle, une seule fois.
+Une classe `final` du modèle, créée par le loader, qui regroupe les réglages de la partie et **vérifie elle-même** leur validité dans son constructeur. Un `GameSettings` invalide ne peut donc pas exister. La règle « `incomeInterval` doit être strictement positif » appartient au jeu : elle est écrite dans le modèle, une seule fois.
 
 ```java
-public record GameSettings(String mapName, int startingBalance, float incomeInterval, int goalBalance)
+public GameSettings(String mapName, int startingBalance, float incomeInterval, int goalBalance)
 ```
 
-| Composant | Contrainte (sinon `IllegalArgumentException`) |
-| :-- | :-- |
-| `mapName` | non `null` (sinon `NullPointerException`) |
-| `startingBalance` | `>= 0` |
-| `incomeInterval` | `> 0`, en secondes |
-| `goalBalance` | `>= 0`. `0` signifie une partie sans objectif. |
+| Paramètre | Getter | Contrainte (sinon `IllegalArgumentException`) |
+| :-- | :-- | :-- |
+| `mapName` | `getMapName()` | non `null` (sinon `NullPointerException`), peut être vide |
+| `startingBalance` | `getStartingBalance()` | `>= 0` |
+| `incomeInterval` | `getIncomeInterval()` | `> 0` et fini (ni infini, ni `NaN`), en secondes |
+| `goalBalance` | `getGoalBalance()` | `>= 0`. `0` signifie une partie sans objectif. |
+
+`boolean hasGoal()` renvoie `true` si `goalBalance > 0` : la règle « `0` = pas d'objectif » n'est écrite qu'à cet endroit, et `GameModel.isGoalReached()` s'en sert.
 
 ## Contrat 2 : `GameModel` (Hugo)
 
@@ -327,7 +346,7 @@ public record GameSettings(String mapName, int startingBalance, float incomeInte
 public GameModel(GameMap map, PluggableFactory factory, GameSettings settings)
 ```
 
-Lève une `NullPointerException` si un paramètre est `null`. Le solde de départ vaut `settings.startingBalance()`.
+Lève une `NullPointerException` si un paramètre est `null`. Le solde de départ vaut `settings.getStartingBalance()`.
 
 ### Actions (appelées par le contrôleur et par `UrbanisGame`)
 
@@ -395,9 +414,9 @@ La vue lit tout par `GameModel`, sans accès direct au `GameMap` ni aux `Tile` :
 
 `UrbanisGame` est le seul endroit qui connaît toutes les parties :
 
-1. `create()` : charge la carte avec le loader, crée `new GameModel(result.map(), result.factory(), result.settings())`, crée les vues et le contrôleur, puis inscrit les vues comme observateurs du modèle.
+1. `create()` : charge la carte avec `TiledMapLoader.load(...)`, crée `new GameModel(result.getGameMap(), result.getFactory(), result.getSettings())`, crée les vues (avec `result.getTextures()`, `getTileWidth()` et `getTileHeight()`) et le contrôleur, puis inscrit les vues comme observateurs du modèle.
 2. `render()` : appelle `model.advanceTime(Gdx.graphics.getDeltaTime())`, puis dessine les vues.
-3. `dispose()` : libère les ressources LibGDX (textures, carte Tiled, `SpriteBatch`…).
+3. `dispose()` : appelle `result.dispose()` (carte Tiled et textures), puis libère les autres ressources LibGDX (`SpriteBatch`…).
 
 # Décisions prises
 
