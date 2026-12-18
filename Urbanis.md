@@ -161,7 +161,7 @@ Pluggable Factory : Au lancement du jeu, le chargeur de carte lit les propriét�
 3. Observer (Patron Comportemental)
    Problème résolu : Synchroniser l'affichage du compteur d'or et de la carte à l'écran lors de la production passive de ressources ou des achats, sans que le modèle n'ait de dépendance directe envers la vue.
 
-Utilisation concrète : Le GameModel (sujet observé) maintient une liste d'observateurs. L'interface graphique (HudView) implémente l'interface Observer et rafraîchit automatiquement l'affichage dès que le modèle notifie une variation du stock d'or ou une modification d'une tuile.
+Utilisation concrète : Le GameModel (sujet observé) hérite de la classe abstraite Observable, qui maintient la liste des observateurs. L'interface graphique (HudView) implémente l'interface Observer et rafraîchit automatiquement l'affichage dès que le modèle notifie une variation du stock d'or ou une modification d'une tuile.
 
 Pour le moment on n'en ajoute pas plus pour que ca soit pas trop le bordel
 
@@ -303,7 +303,7 @@ Une classe `final` qui implémente `Disposable` (LibGDX). Elle garde la `TiledMa
 | :-- | :-- |
 | `GameMap getGameMap()` | la grille, chaque `Tile` créée avec le sol lu dans Tiled |
 | `PluggableFactory getFactory()` | la factory **créée et remplie par le loader** : `new PluggableFactory()`, puis un `addPrototype(...)` par élément du tileset. Pas de `Map` de prototypes à côté : la factory la contient déjà. |
-| `GameSettings getSettings()` | les réglages de la partie (voir ci-dessous). **À ajouter.** |
+| `GameSettings getSettings()` | les réglages de la partie, lus dans les propriétés de la carte (voir ci-dessous) |
 | `Map<String, TextureRegion> getTextures()` | une texture par identifiant, en lecture seule : chaque sol (`"LAND"`, `"WATER"`…) et chaque élément (`getId()`) |
 | `int getTileWidth()`, `int getTileHeight()` | la taille d'une tuile en pixels, lue dans le calque de sol. Elle sert à la vue et au contrôleur pour passer de l'écran à la grille. |
 | `void dispose()` | libère la `TiledMap` et ses textures. Appelée **une seule fois**, par `UrbanisGame.dispose()`, à la fermeture du jeu. |
@@ -358,7 +358,7 @@ Lève une `NullPointerException` si un paramètre est `null`. Le solde de dépar
 
 Erreurs :
 * un `id` qu'aucun prototype ne porte est une erreur de programmation : `IllegalArgumentException` (levée par la factory). C'est vrai pour toutes les méthodes qui prennent un `id`, questions comprises ;
-* `advanceTime` avec un temps négatif : `IllegalArgumentException`.
+* `advanceTime` avec un temps négatif, infini ou `NaN` : `IllegalArgumentException`.
 
 Un refus normal du jeu (clic hors de la carte, pas assez d'or, case occupée) n'est **pas** une exception : la méthode renvoie `false`.
 
@@ -393,7 +393,7 @@ La vue lit tout par `GameModel`, sans accès direct au `GameMap` ni aux `Tile` :
 
 ### Notifications (patron Observer)
 
-`GameModel` appelle `notifyObservers()` après chaque changement d'état : une construction réussie, une destruction réussie, un revenu encaissé. Un refus ne notifie personne.
+`GameModel` appelle `notifyObservers()` après chaque changement d'état : une construction réussie, une destruction réussie, un revenu encaissé. Un refus ne notifie personne. `advanceTime` notifie au plus une fois par appel, même si plusieurs revenus sont versés, et seulement si le solde a changé.
 
 `Observer.update()` ne transmet aucune donnée : chaque observateur relit ce dont il a besoin avec les méthodes de lecture ci-dessus.
 
