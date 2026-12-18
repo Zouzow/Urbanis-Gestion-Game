@@ -2,7 +2,7 @@
 <tileset version="1.10" tiledversion="1.12.2" name="base_tiles" tilewidth="64" tileheight="48" tilecount="2" columns="0">
  <grid orientation="orthogonal" width="1" height="1"/>
  <tile id="0">
-  <image source="../tiles/grass_tile.png" width="64" height="48"/>
+  <image source="../tiles/land_tile.png" width="64" height="48"/>
  </tile>
  <tile id="1">
   <image source="../tiles/water_tile.png" width="64" height="48"/>
