@@ -30,3 +30,4 @@ On a commencé à regarder quelles propriétés seraient intéressantes à ajout
 | 17/12/2026 | `Urbanis.md` : rangement des éléments dans `Tile` clarifié (tableau de couches indexé par `getTargetLayer()`, sans `instanceof` ni dépendance circulaire), à la place de `placeOn(Tile)` |
 | 18/12/2026 | Annulation de la fusion « Loader (#6) » sur `main` (le build ne compilait plus) : le loader sera réécrit de zéro. La branche `loader_and_grid` est conservée |
 | 18/12/2026 | Retouches des entités : `canBePlacedOn(ground, infraId)` dans `PlaceableElement` (l'élément vérifie lui-même son sol et son infrastructure requis), refus d'un prix ou d'un revenu négatif et d'une couche inférieure à 1, Javadoc des getters, tests JUnit |
+| 18/12/2026 | `Urbanis.md` : ajout de la section « Contrats entre les parties » (ce que renvoie le loader, API de `GameModel` et `GameSettings`, règles pour la vue, le contrôleur et `UrbanisGame`) et mise à jour de l'arborescence |
