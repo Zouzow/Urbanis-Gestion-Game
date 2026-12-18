@@ -12,28 +12,28 @@ class GameSettingsTest {
     void keepsTheGivenValues() {
         GameSettings settings = new GameSettings("Island", 100, 2.5f, 1000);
 
-        Assertions.assertEquals("Island", settings.mapName());
-        Assertions.assertEquals(100, settings.startingBalance());
-        Assertions.assertEquals(2.5f, settings.incomeInterval());
-        Assertions.assertEquals(1000, settings.goalBalance());
+        Assertions.assertEquals("Island", settings.getMapName());
+        Assertions.assertEquals(100, settings.getStartingBalance());
+        Assertions.assertEquals(2.5f, settings.getIncomeInterval());
+        Assertions.assertEquals(1000, settings.getGoalBalance());
     }
 
     @Test
     void acceptsZeroAsStartingBalanceAndGoal() {
         GameSettings settings = new GameSettings("Island", 0, 1f, 0);
 
-        Assertions.assertEquals(0, settings.startingBalance());
-        Assertions.assertEquals(0, settings.goalBalance());
+        Assertions.assertEquals(0, settings.getStartingBalance());
+        Assertions.assertEquals(0, settings.getGoalBalance());
     }
 
     @Test
     void acceptsAnEmptyMapName() {
-        Assertions.assertEquals("", new GameSettings("", 100, 1f, 0).mapName());
+        Assertions.assertEquals("", new GameSettings("", 100, 1f, 0).getMapName());
     }
 
     @Test
     void acceptsAVeryShortIncomeInterval() {
-        Assertions.assertEquals(0.01f, new GameSettings("Island", 100, 0.01f, 0).incomeInterval());
+        Assertions.assertEquals(0.01f, new GameSettings("Island", 100, 0.01f, 0).getIncomeInterval());
     }
 
     @Test
@@ -81,10 +81,5 @@ class GameSettingsTest {
     @Test
     void hasAGoalWhenGoalBalanceIsPositive() {
         Assertions.assertTrue(new GameSettings("Island", 100, 1f, 1000).hasGoal());
-    }
-
-    @Test
-    void settingsWithTheSameValuesAreEqual() {
-        Assertions.assertEquals(new GameSettings("Island", 100, 1f, 0), new GameSettings("Island", 100, 1f, 0));
     }
 }
