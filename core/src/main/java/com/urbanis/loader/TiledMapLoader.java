@@ -11,6 +11,7 @@ import com.badlogic.gdx.maps.tiled.TiledMapTileLayer;
 import com.badlogic.gdx.maps.tiled.TiledMapTileSet;
 import com.badlogic.gdx.maps.tiled.TmxMapLoader;
 import com.badlogic.gdx.utils.GdxRuntimeException;
+import com.urbanis.model.GameSettings;
 import com.urbanis.model.entity.IncomeElement;
 import com.urbanis.model.entity.Infrastructure;
 import com.urbanis.model.entity.NonIncomeElement;
@@ -27,11 +28,10 @@ import java.util.Set;
 /**
  * Loads isometric Tiled (.tmx) maps and converts them into a {@link MapLoadResult}
  * containing the domain {@link GameMap}, a populated {@link PluggableFactory},
- * textures, and tile dimensions.
+ * {@link GameSettings}, textures, and tile dimensions.
  */
 public final class TiledMapLoader {
 
-    private final String defaultGround;
     private final TmxMapLoader tmxMapLoader;
     private final TmxMapLoader.Parameters parameters;
 
@@ -39,7 +39,6 @@ public final class TiledMapLoader {
      * Creates a loader configured with nearest-neighbor filtering and no mipmaps.
      */
     public TiledMapLoader() {
-        this.defaultGround = "WATER";
         this.tmxMapLoader = new TmxMapLoader();
         this.parameters = new TmxMapLoader.Parameters();
         this.parameters.textureMinFilter = TextureFilter.Nearest;
@@ -48,16 +47,17 @@ public final class TiledMapLoader {
     }
 
     /**
-     * Loads a .tmx map from {@code assets/} and builds the game map, factory, and textures.
+     * Loads a .tmx map from {@code assets/} and builds the game map, factory, settings, and textures.
      *
      * @param filePath        relative path from {@code assets/} (e.g., {@code "maps/first_test.tmx"})
      * @param groundLayerName name of the ground layer (layer 0) in Tiled
      * @return a {@link MapLoadResult} ready to wire into the model, view, and controller
-     * @throws IllegalArgumentException if the path, layer, or tile definitions are invalid
+     * @throws IllegalArgumentException if the path, layer, map properties, or tile definitions are invalid
      */
     public MapLoadResult load(String filePath, String groundLayerName) {
         TiledMap tiledMap = loadRawMap(filePath);
         try {
+            GameSettings settings = parseGameSettings(tiledMap.getProperties());
             PluggableFactory factory = new PluggableFactory();
             Map<String, TextureRegion> textures = new HashMap<>();
             Set<String> availableGrounds = new HashSet<>();
@@ -65,17 +65,30 @@ public final class TiledMapLoader {
             parseTilesets(tiledMap, factory, textures, availableGrounds);
 
             TiledMapTileLayer groundLayer = resolveTileLayer(tiledMap, groundLayerName);
-            GameMap gameMap = buildGameMap(groundLayer, availableGrounds);
+            GameMap gameMap = buildGameMap(groundLayer, groundLayerName, availableGrounds);
             validatePrototypeGrounds(factory, availableGrounds);
 
             int tileWidth = (int) groundLayer.getTileWidth();
             int tileHeight = (int) groundLayer.getTileHeight();
 
-            return new MapLoadResult(gameMap, factory, textures, tileWidth, tileHeight, tiledMap);
+            return new MapLoadResult(
+                gameMap, factory, settings, textures, tileWidth, tileHeight, tiledMap);
         } catch (RuntimeException e) {
             tiledMap.dispose();
             throw e;
         }
+    }
+
+    /**
+     * Reads and builds {@link GameSettings} from the map-level properties in Tiled.
+     */
+    private GameSettings parseGameSettings(MapProperties mapProps) {
+        return new GameSettings(
+            requireMapProperty(mapProps, "mapName", String.class),
+            requireMapProperty(mapProps, "startingBalance", Integer.class),
+            requireMapProperty(mapProps, "incomeInterval", Float.class),
+            requireMapProperty(mapProps, "goalBalance", Integer.class)
+        );
     }
 
     /**
@@ -104,12 +117,10 @@ public final class TiledMapLoader {
         if (rawLayer == null) {
             throw new IllegalArgumentException("Tile layer not found: " + groundLayerName);
         }
-        try {
-            return (TiledMapTileLayer) rawLayer;
-        } catch (ClassCastException e) {
-            throw new IllegalArgumentException(
-                "Layer is not a tile layer: " + groundLayerName, e);
+        if (!TiledMapTileLayer.class.isInstance(rawLayer)) {
+            throw new IllegalArgumentException("Layer is not a tile layer: " + groundLayerName);
         }
+        return TiledMapTileLayer.class.cast(rawLayer);
     }
 
     /**
@@ -122,11 +133,24 @@ public final class TiledMapLoader {
         Set<String> availableGrounds
     ) {
         for (TiledMapTileSet tileSet : tiledMap.getTileSets()) {
+            String tilesetName = tileSet.getName();
             for (TiledMapTile tile : tileSet) {
                 MapProperties props = tile.getProperties();
                 String id = resolveId(props);
-                if (id == null) {
+                Integer layer = props.get("layer", Integer.class);
+
+                if (id == null && layer == null) {
                     continue;
+                }
+                if (id == null) {
+                    throw new IllegalArgumentException(
+                        "Tile " + tile.getId() + " in tileset '" + tilesetName
+                            + "' has a 'layer' property but is missing 'id'.");
+                }
+                if (layer == null) {
+                    throw new IllegalArgumentException(
+                        "Tile " + tile.getId() + " ('" + id + "') in tileset '" + tilesetName
+                            + "' is missing required property 'layer'.");
                 }
 
                 TextureRegion region = tile.getTextureRegion();
@@ -134,16 +158,12 @@ public final class TiledMapLoader {
                     textures.putIfAbsent(id, region);
                 }
 
-                Integer layer = props.get("layer", Integer.class);
-                if (layer == null) {
-                    continue;
-                }
                 if (layer == 0) {
                     availableGrounds.add(id);
                     continue;
                 }
 
-                PlaceableElement prototype = createPrototype(id, layer, props);
+                PlaceableElement prototype = createPrototype(id, layer, tile.getId(), tilesetName, props);
                 factory.addPrototype(prototype);
             }
         }
@@ -152,14 +172,22 @@ public final class TiledMapLoader {
     /**
      * Instantiates the appropriate {@link PlaceableElement} subclass from tile properties.
      */
-    private PlaceableElement createPrototype(String id, int layer, MapProperties props) {
-        int price = props.get("price", 0, Integer.class);
-        if (price < 0) {
-            throw new IllegalArgumentException("Price cannot be negative for element: " + id);
+    private PlaceableElement createPrototype(
+        String id,
+        int layer,
+        int tileId,
+        String tilesetName,
+        MapProperties props
+    ) {
+        Integer price = props.get("price", Integer.class);
+        if (price == null) {
+            throw new IllegalArgumentException(
+                "Missing required property 'price' on tile " + tileId
+                    + " ('" + id + "') in tileset '" + tilesetName + "'.");
         }
 
         String requiredGround = requireNonBlank(
-            props.get("requiredGround", String.class), id, "requiredGround");
+            props.get("requiredGround", String.class), id, "requiredGround", tileId, tilesetName);
 
         if (layer == 1) {
             return new Infrastructure(id, price, requiredGround);
@@ -167,7 +195,7 @@ public final class TiledMapLoader {
 
         if (layer == 2) {
             String requiredInfra = requireNonBlank(
-                props.get("requiredInfra", String.class), id, "requiredInfra");
+                props.get("requiredInfra", String.class), id, "requiredInfra", tileId, tilesetName);
             int income = props.get("income", 0, Integer.class);
             if (income > 0) {
                 return new IncomeElement(id, price, requiredGround, requiredInfra, income);
@@ -175,35 +203,39 @@ public final class TiledMapLoader {
             if (income == 0) {
                 return new NonIncomeElement(id, price, requiredGround, requiredInfra);
             }
-            throw new IllegalArgumentException("Income cannot be negative for element: " + id);
+            return new IncomeElement(id, price, requiredGround, requiredInfra, income);
         }
 
         throw new IllegalArgumentException(
-            "Invalid target layer (" + layer + ") for element: " + id);
+            "Invalid target layer (" + layer + ") on tile " + tileId
+                + " ('" + id + "') in tileset '" + tilesetName + "'.");
     }
 
     /**
-     * Builds the domain {@link GameMap} from the ground layer, filling empty cells with default water.
+     * Builds the domain {@link GameMap} from the ground layer.
+     * Throws if any cell is empty or its tile lacks an identifier.
      */
     private GameMap buildGameMap(
         TiledMapTileLayer layer,
+        String groundLayerName,
         Set<String> availableGrounds
     ) {
         int width = layer.getWidth();
         int height = layer.getHeight();
         Tile[][] tiles = new Tile[width][height];
 
-        availableGrounds.add(defaultGround);
-
         for (int x = 0; x < width; x++) {
             for (int y = 0; y < height; y++) {
                 TiledMapTileLayer.Cell cell = layer.getCell(x, y);
-                String ground = defaultGround;
-                if (cell != null && cell.getTile() != null) {
-                    String cellId = resolveId(cell.getTile().getProperties());
-                    if (cellId != null) {
-                        ground = cellId;
-                    }
+                if (cell == null || cell.getTile() == null) {
+                    throw new IllegalArgumentException(
+                        "Ground layer '" + groundLayerName + "' cell (" + x + ", " + y + ") is empty.");
+                }
+                String ground = resolveId(cell.getTile().getProperties());
+                if (ground == null) {
+                    throw new IllegalArgumentException(
+                        "Ground layer '" + groundLayerName + "' cell (" + x + ", " + y
+                            + ") has a tile without an 'id' property.");
                 }
                 tiles[x][y] = new Tile(ground);
                 availableGrounds.add(ground);
@@ -230,6 +262,18 @@ public final class TiledMapLoader {
     }
 
     /**
+     * Reads a required map-level property with type checking.
+     */
+    private <T> T requireMapProperty(MapProperties props, String name, Class<T> type) {
+        T value = props.get(name, type);
+        if (value == null) {
+            throw new IllegalArgumentException(
+                "Missing map property '" + name + "' (Map > Map Properties in Tiled).");
+        }
+        return value;
+    }
+
+    /**
      * Resolves a tile identifier from custom {@code "id"}, or Tiled {@code "type"}/{@code "class"}.
      */
     private String resolveId(MapProperties props) {
@@ -251,10 +295,17 @@ public final class TiledMapLoader {
     /**
      * Ensures a required string property is present and non-blank.
      */
-    private String requireNonBlank(String value, String elementId, String propertyName) {
+    private String requireNonBlank(
+        String value,
+        String elementId,
+        String propertyName,
+        int tileId,
+        String tilesetName
+    ) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(
-                "Missing required property '" + propertyName + "' on element: " + elementId);
+                "Missing required property '" + propertyName + "' on tile " + tileId
+                    + " ('" + elementId + "') in tileset '" + tilesetName + "'.");
         }
         return value.trim();
     }
