@@ -165,17 +165,16 @@ Utilisation concrète : Le GameModel (sujet observé) hérite de la classe abstr
 
 Pour le moment on n'en ajoute pas plus pour que ca soit pas trop le bordel
 
-## L'architecture de départ
+## Architecture du projet
 
-(on pourra la modifier un peu pendant l'implémentation mais on garde en gros cette idée )
+Arborescence du dépôt. `GUIDE_TILED.md` reste à écrire.
 
 ```text
 Urbanis-Gestion-Game/
-├── assets/                       <-- Ressources (Cartes .tmx, tilesets .tsx, images .png)
-│   ├── maps/
-│   │   └── default_map.tmx
-│   └── tilesets/
-│       └── urbanis_tileset.tsx   <-- Contient les propriétés personnalisées des bâtiments
+├── assets/                       <-- Ressources lues par le jeu (le jeu se lance depuis ce dossier)
+│   ├── maps/                     <-- Cartes Tiled (.tmx), choisies au lancement
+│   ├── tilesets/                 <-- Tilesets (.tsx) : propriétés personnalisées des sols et des éléments
+│   └── tiles/                    <-- Images (.png) des tuiles
 │
 ├── core/src/main/java/com/urbanis/
 │   ├── model/                    <-- 100 % Java pur (ZÉRO import LibGDX)
@@ -216,7 +215,7 @@ Urbanis-Gestion-Game/
 └── README.md                     <-- Documentation générale, architecture et membres du groupe
 ```
 
-# 2 détails a prendre en compte :
+# Deux choix de conception
 
 ## Ranger un élément dans la bonne couche de `Tile`
 
@@ -267,7 +266,8 @@ Cette section fixe ce que chaque partie fournit aux autres, pour que chacun puis
 | Modèle de jeu (`GameModel`, `GameSettings`) | `model` | Hugo |
 | Loader et contrat Tiled (`GUIDE_TILED.md`) | `loader` | Enzo |
 | Vue (carte et HUD) | `view` | Rémi |
-| Contrôleur | `controller` | *à attribuer* |
+| Contrôleur | `controller` | Hugo |
+| Assemblage (`UrbanisGame`) et lanceur | `com.urbanis`, `lwjgl3` | Hugo |
 
 ## Sens des dépendances
 
@@ -498,13 +498,14 @@ public int getTileHeight()
 * `worldToGrid` renvoie la case sous un point du monde (après `camera.unproject`). Elle peut renvoyer une case hors de la carte : c'est `GameModel` qui refuse alors l'action, avec `false`.
 * Classe de calcul pur (`Vector2` et `GridPoint2` sont de simples classes de calcul de LibGDX) : elle se teste en JUnit sans lancer le jeu. **Tests à écrire**, par exemple : `worldToGrid` du centre de chaque case renvoie cette case.
 
-## Contrat 4 : contrôleur (*à attribuer*)
+## Contrat 4 : contrôleur (Hugo)
 
 * `GameController` (`controller`) hérite d'`InputAdapter` (LibGDX) et redéfinit `touchDown(screenX, screenY, pointer, button)`, au lieu d'implémenter toutes les méthodes d'`InputProcessor`.
 * Il connaît le modèle, le HUD et la vue de la carte (pour sa caméra et sa projection). Il retient l'élément choisi (son `id`, `null` au départ).
 * **Clic gauche** :
-  1. si `hud.getPrototypeIdAt(screenX, screenY)` renvoie un `id`, cet élément devient l'élément choisi, puis `hud.setSelectedElementId(id)` ;
-  2. sinon, si un élément est choisi : conversion du clic en point du monde avec `mapView.getCamera().unproject(...)`, puis en case avec `projection.worldToGrid(...)`, puis `model.construct(x, y, id)`. En cas de succès, `hud.clearMessage()` ; en cas de refus, `hud.showRefusalFor(x, y, id)`.
+  1. si `hud.getPrototypeIdAt(screenX, screenY)` renvoie un `id`, cet élément devient l'élément choisi, puis `hud.setSelectedElementId(id)`. Un clic sur le bouton de l'élément déjà choisi le désélectionne (`null`) ;
+  2. sinon, si un élément est choisi : conversion du clic en point du monde avec `mapView.getCamera().unproject(...)`, puis en case avec `projection.worldToGrid(...)`, puis `model.construct(x, y, id)`. En cas de succès, `hud.clearMessage()` ; en cas de refus, `hud.showRefusalFor(x, y, id)` ;
+  3. sinon (aucun élément choisi), le clic est ignoré.
 * **Clic droit** : conversion du clic en case de la même façon, puis `model.destroyTopLayer(x, y)`. Un refus (rien à détruire) n'affiche rien.
 * Il n'applique **aucune** règle du jeu : il transmet les actions au modèle, et c'est le HUD qui demande au modèle la raison d'un refus.
 
