@@ -55,9 +55,7 @@ public final class IsometricMapView implements Observer {
         this.mapHeight = model.getMapHeight();
         this.cachedLayers = new TextureRegion[totalLayers][mapWidth][mapHeight];
 
-        for (PlaceableElement prototype : model.getPrototypes()) {
-            getRequiredRegion(prototype.getId());
-        }
+        checkPrototypeTextures();
         refreshCache();
         centerCamera();
     }
@@ -178,6 +176,12 @@ public final class IsometricMapView implements Observer {
                     batch.draw(region, tilePos.x, drawY);
                 }
             }
+        }
+    }
+
+    private void checkPrototypeTextures() {
+        for (PlaceableElement prototype : model.getPrototypes()) {
+            getRequiredRegion(prototype.getId());
         }
     }
 
