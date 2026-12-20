@@ -7,6 +7,7 @@
 # Informations
 - **Bermond Enzo**, `22406710`, L3 Informatique
 - **RECAYTE Remi**, `22408253`, L3 Informatique
+- **DEVILLE Hugo**, `22411738`, L3 Informatique
 
 # Idée pour tiled
 
@@ -41,3 +42,4 @@ On a commencé à regarder quelles propriétés seraient intéressantes à ajout
 | 18/12/2026 | Loader : la case `(x, y)` du modèle correspond à la case `(x, y)` de Tiled (ligne `y` comptée depuis le haut, alors que LibGDX compte depuis le bas) ; erreur claire si un élément demande une infrastructure inconnue |
 | 18/12/2026 | `Urbanis.md` : contrats de la vue, du contrôleur et d'`UrbanisGame` alignés sur le code de la vue (une caméra par vue, `render`, `getPrototypeIdAt`, `showRefusalFor`, surcharge de `gridToWorld`) ; règle de l'axe `y` du loader et vérification des infrastructures demandées |
 | 18/12/2026 | Ajout du contrôleur (`GameController` : choix d'un bâtiment dans le HUD, construction au clic gauche, destruction au clic droit) et assemblage du jeu dans `UrbanisGame` (chargement de la carte, modèle, vues inscrites comme observateurs, boucle de jeu). Carte choisie au lancement, calque de sol nommé `ground`, fenêtre en 1280×720 |
+| 20/12/2026 | Ajout du squelette du rapport (`RAPPORT.md`), selon le modèle du prof : équipe, introduction, présentation, architecture et diagramme de classes, patrons, notions de POO, extension du moteur, répartition des tâches, conclusion. Les parties à compléter par chacun sont marquées |
