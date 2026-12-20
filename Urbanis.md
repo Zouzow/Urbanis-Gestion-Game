@@ -165,17 +165,16 @@ Utilisation concrète : Le GameModel (sujet observé) hérite de la classe abstr
 
 Pour le moment on n'en ajoute pas plus pour que ca soit pas trop le bordel
 
-## L'architecture de départ
+## Architecture du projet
 
-(on pourra la modifier un peu pendant l'implémentation mais on garde en gros cette idée )
+Arborescence du dépôt. `GUIDE_TILED.md` reste à écrire.
 
 ```text
 Urbanis-Gestion-Game/
-├── assets/                       <-- Ressources (Cartes .tmx, tilesets .tsx, images .png)
-│   ├── maps/
-│   │   └── default_map.tmx
-│   └── tilesets/
-│       └── urbanis_tileset.tsx   <-- Contient les propriétés personnalisées des bâtiments
+├── assets/                       <-- Ressources lues par le jeu (le jeu se lance depuis ce dossier)
+│   ├── maps/                     <-- Cartes Tiled (.tmx), choisies au lancement
+│   ├── tilesets/                 <-- Tilesets (.tsx) : propriétés personnalisées des sols et des éléments
+│   └── tiles/                    <-- Images (.png) des tuiles
 │
 ├── core/src/main/java/com/urbanis/
 │   ├── model/                    <-- 100 % Java pur (ZÉRO import LibGDX)
@@ -202,7 +201,7 @@ Urbanis-Gestion-Game/
 │   ├── view/                     <-- Rendu graphique (Implémente Observer)
 │   │   ├── IsometricMapView.java <-- Affiche les 3 couches via le dictionnaire de TextureRegion
 │   │   ├── HudView.java          <-- Affiche l'or, le menu de construction dynamique et les alertes
-│   │   └── IsometricProjection.java <-- Conversion case (x, y) <-> position à l'écran, partagée avec le contrôleur
+│   │   └── IsometricProjection.java <-- Conversion case (x, y) <-> position dans le monde, partagée avec le contrôleur
 │   │
 │   ├── controller/               <-- Entrées utilisateur
 │   │   └── GameController.java   <-- Clic souris -> coordonnées grille (x, y) -> appelle GameModel
@@ -216,7 +215,7 @@ Urbanis-Gestion-Game/
 └── README.md                     <-- Documentation générale, architecture et membres du groupe
 ```
 
-# 2 détails a prendre en compte :
+# Deux choix de conception
 
 ## Ranger un élément dans la bonne couche de `Tile`
 
@@ -267,7 +266,8 @@ Cette section fixe ce que chaque partie fournit aux autres, pour que chacun puis
 | Modèle de jeu (`GameModel`, `GameSettings`) | `model` | Hugo |
 | Loader et contrat Tiled (`GUIDE_TILED.md`) | `loader` | Enzo |
 | Vue (carte et HUD) | `view` | Rémi |
-| Contrôleur | `controller` | *à attribuer* |
+| Contrôleur | `controller` | Hugo |
+| Assemblage (`UrbanisGame`) et lanceur | `com.urbanis`, `lwjgl3` | Hugo |
 
 ## Sens des dépendances
 
@@ -281,7 +281,7 @@ UrbanisGame ──> loader ──> model
 * `model` ne dépend d'aucun autre package et n'importe **rien** de LibGDX.
 * `loader`, `view` et `controller` dépendent de `model`, jamais l'inverse.
 * `view` ne fait que **lire** le modèle. Seul `controller` appelle les méthodes qui le modifient.
-* `controller` utilise aussi `view` : la conversion écran ↔ grille (`IsometricProjection`) et le HUD (menu, messages de refus), comme dans le MVC du cours, où le contrôleur connaît sa vue. La vue, elle, ne connaît pas le contrôleur.
+* `controller` utilise aussi `view` : la vue de la carte (caméra et `IsometricProjection`) et le HUD (menu, messages de refus), comme dans le MVC du cours, où le contrôleur connaît sa vue. La vue, elle, ne connaît pas le contrôleur.
 
 ## Contrat 1 : loader → reste du jeu (Enzo)
 
@@ -318,7 +318,9 @@ Une classe `final` qui implémente `Disposable` (LibGDX). Elle garde la `TiledMa
   * une case vide dans le calque de sol est une erreur. Aucun sol n'est écrit en dur dans le Java : les sols viennent tous de Tiled ;
   * deux éléments avec le même `id` : erreur (levée par `PluggableFactory.addPrototype`) ;
   * un élément qui demande un sol inconnu : erreur.
+  * un élément qui demande une infrastructure inconnue (ni `EMPTY`, ni l'`id` d'une infrastructure de couche 1) : erreur.
 * Les réglages de la partie sont lus dans les **propriétés de la carte** (`tiledMap.getProperties()`), pas dans celles d'un calque. Une propriété manquante est une erreur. Leurs valeurs sont vérifiées par `GameSettings`, le loader n'a pas à le refaire.
+* **La case `(x, y)` du modèle est la case `(x, y)` de Tiled** : colonne `x`, ligne `y` comptée depuis le haut. `TmxMapLoader` range les lignes à l'envers (`getCell(x, 0)` est la **dernière** ligne de Tiled) : le loader lit donc la case du modèle `(x, y)` avec `getCell(x, hauteur - 1 - y)`.
 
 ### `GameSettings` (`model`)
 
@@ -404,106 +406,122 @@ La vue affiche le modèle et rien d'autre. Elle utilise LibGDX, mais ne contient
 
 ### Les classes du package `view`
 
-| Classe | Rôle | Écrite par |
-| :-- | :-- | :-- |
-| `IsometricMapView` | Dessine la carte : le sol et les couches 1 et 2 de chaque case | Rémi |
-| `HudView` | Dessine l'interface fixe : or, objectif, menu de construction, message de refus | Rémi |
-| `IsometricProjection` | Convertit une case `(x, y)` en position à l'écran, et l'inverse. Utilisée par la vue **et** par le contrôleur. | le responsable du contrôleur |
+| Classe | Rôle |
+| :-- | :-- |
+| `IsometricMapView` | Dessine la carte : le sol et les couches 1 et 2 de chaque case. Possède la caméra du monde. |
+| `HudView` | Dessine l'interface fixe : nom de la carte, or, objectif, menu de construction, message de refus. Possède la caméra de l'écran. |
+| `IsometricProjection` | Convertit une case `(x, y)` en position dans le monde, et l'inverse. Utilisée par la vue **et** par le contrôleur. |
+
+Les trois classes sont `final` et écrites par Rémi.
 
 ### Principe commun aux deux vues : Observer
 
 Une vue a deux méthodes, avec deux rôles différents :
 
-* `update()` (de l'interface `Observer`) : appelée par le modèle **quand il change**. La vue relit le modèle et **prépare** ce qu'elle doit afficher.
-* `draw(SpriteBatch batch)` : appelée par `UrbanisGame` **à chaque image**. La vue dessine ce qu'elle a préparé, sans relire le modèle.
+* `update()` (de l'interface `Observer`) : appelée par le modèle **quand il change**. La vue relit le modèle et **prépare** ce qu'elle affiche (textures de chaque case, textes et boutons du HUD).
+* `render(SpriteBatch batch)` : appelée par `UrbanisGame` **à chaque image**. La vue dessine ce qu'elle a préparé, sans relire le modèle.
 
 C'est ce qui donne un vrai rôle au patron Observer : LibGDX redessine l'écran 60 fois par seconde, mais l'état du jeu ne change que de temps en temps. La vue ne recalcule ce qu'elle affiche que quand le modèle le lui signale.
 
 Autres règles communes :
 
-* Le constructeur prépare l'affichage de départ lui-même (il fait le même travail qu'`update()`), car le modèle ne notifie qu'au premier changement.
+* Le constructeur prépare l'affichage de départ lui-même, car le modèle ne notifie qu'au premier changement.
 * Une vue **ne s'inscrit pas elle-même** auprès du modèle : c'est `UrbanisGame` qui appelle `model.addObserver(view)` (contrat 5). Un objet qui se donne lui-même à un autre dans son constructeur peut être utilisé avant d'être complètement construit.
-* Les vues ne créent ni `SpriteBatch` ni caméra : `UrbanisGame` les fournit. Il n'y a qu'un `SpriteBatch` pour tout le jeu, comme le recommande LibGDX.
+* Chaque vue possède **sa caméra** et s'en occupe dans `render` : elle règle la matrice de projection du `SpriteBatch`, puis appelle `begin()` et `end()`. `UrbanisGame` ne crée qu'**un seul** `SpriteBatch` pour tout le jeu, comme le recommande LibGDX, et le donne aux deux vues.
+* `resize(width, height)` met à jour la caméra quand la fenêtre change de taille. `UrbanisGame` l'appelle sur les deux vues.
 * Les textures appartiennent à `MapLoadResult` : les vues ne les libèrent **jamais**.
+* Une texture manquante lève une `IllegalStateException` avec l'identifiant en cause.
 
 ### `IsometricMapView`
 
 ```java
 public IsometricMapView(GameModel model, Map<String, TextureRegion> textures, IsometricProjection projection)
 public void update()
-public void draw(SpriteBatch batch)
+public void render(SpriteBatch batch)
+public void resize(int viewportWidth, int viewportHeight)
+public void centerCamera()
+public OrthographicCamera getCamera()
+public IsometricProjection getProjection()
 ```
 
-* **Le constructeur vérifie les textures** : chaque sol de la carte et chaque prototype (`model.getPrototypes()`) doit avoir sa texture, sinon `IllegalArgumentException` avec l'identifiant qui manque. Une erreur de carte est ainsi signalée au lancement, et pas au milieu d'une partie.
-* **`update()`** remplit un tableau `TextureRegion[][][]` (case `x`, case `y`, couche 0 à 2) : la texture du sol avec la clé `getGround(x, y)`, puis celle de chaque couche occupée avec la clé `getElement(x, y, layer).getId()`, ou `null` si la couche est vide. Les recherches dans la `Map` de textures ne se font donc qu'au changement du modèle.
-* **`draw(batch)`** parcourt les cases du fond vers le devant (lignes `y` croissantes, puis `x` croissants, comme l'ordre `right-down` de Tiled) et dessine pour chaque case le sol, puis la couche 1, puis la couche 2, à la position donnée par la projection.
-* Les images sont plus hautes que le losange d'une case (64×48 pour des cases de 64×32) : comme dans Tiled, une image est alignée sur le **bas** de sa case.
+* **`update()`** remplit un tableau `TextureRegion[couche][x][y]` : la texture du sol (clé `getGround(x, y)`), puis celle de chaque couche occupée (clé `getElement(x, y, couche).getId()`), ou `null` si la couche est vide. Les recherches dans la `Map` de textures ne se font qu'au changement du modèle.
+* **`render(batch)`** dessine couche par couche (sol, puis couche 1, puis couche 2) et, dans chaque couche, les cases du fond vers le devant (diagonales `x + y` croissantes).
+* **Position des images** :
+  * le sol est un cube plus haut que le losange d'une case (64×48 pour des cases de 64×32). Il est **descendu** de la différence de hauteur, pour que sa face du dessus coïncide exactement avec le losange de la case : un clic sur la face visible tombe ainsi sur la bonne case ;
+  * les images des couches 1 et 2 sont posées avec leur coin bas-gauche sur celui du losange de la case.
+  
+  La règle que doivent suivre les images (taille, position de la base) est **à fixer** et à écrire dans `GUIDE_TILED.md`.
+* **`getCamera()`** sert au contrôleur pour convertir un clic avec `camera.unproject(...)`, avec exactement la caméra qui dessine la carte. **`centerCamera()`** centre la caméra sur la carte (appelé à la construction).
+* Le constructeur vérifie la texture du sol de chaque case et des éléments déjà posés. **Amélioration à faire** : vérifier aussi les textures de tous les prototypes (`model.getPrototypes()`), sinon un élément sans texture ferait échouer `update()` au moment où il est construit.
 
 ### `HudView`
 
 ```java
-public HudView(GameModel model)
+public HudView(GameModel model, Map<String, TextureRegion> textures)
 public void update()
-public void draw(SpriteBatch batch)
-public String getMenuItemAt(float hudX, float hudY)
-public void setSelectedElement(String id)
-public void showRefusal(int x, int y, String id)
+public void render(SpriteBatch batch)
+public void resize(int width, int height)
+public String getPrototypeIdAt(int screenX, int screenY)
+public void setSelectedElementId(String elementId)
+public void showRefusalFor(int gridX, int gridY, String elementId)
 public void clearMessage()
 public void dispose()
 ```
 
 | Méthode | Rôle |
 | :-- | :-- |
-| `update()` | Prépare les textes : solde (`getBalance()`), objectif s'il y en a un (`getGoalBalance()`), nom de la carte, message de victoire si `isGoalReached()`. |
-| `draw(batch)` | Dessine les textes et le menu de construction : une ligne par prototype de `getPrototypes()`, avec son identifiant et son prix, l'élément choisi mis en évidence. |
-| `getMenuItemAt(hudX, hudY)` | Renvoie l'`id` de l'élément du menu sous ce point, ou `null`. Le contrôleur l'appelle pour savoir si un clic tombe sur le menu. Coordonnées du HUD : en pixels, origine en bas à gauche de la fenêtre. |
-| `setSelectedElement(id)` | Mémorise l'élément à mettre en évidence dans le menu (`null` : aucun). Le contrôleur l'appelle quand le joueur change d'élément. |
-| `showRefusal(x, y, id)` | Affiche la raison d'un refus de construction. Le HUD la trouve **en posant les questions au modèle**, dans cet ordre : `isInside(x, y)` (« hors de la carte »), `canAfford(id)` (« pas assez d'or »), `canBuildAt(x, y, id)` (« impossible de construire ici »). |
-| `clearMessage()` | Efface le message de refus. Le contrôleur l'appelle après une action réussie. |
-| `dispose()` | Libère la police (`BitmapFont`) que le HUD a créée. `HudView` implémente `Disposable`. |
+| `HudView(model, textures)` | Les textures servent aux icônes du menu de construction. |
+| `update()` | Relit le solde, l'objectif, la victoire et le nom de la carte, la liste des prototypes et, pour chacun, `canAfford(id)` (bouton grisé si trop cher). |
+| `render(batch)` | Dessine la barre du haut (carte, or, objectif ou « Goal reached! »), le message de refus et un bouton par prototype : icône, identifiant, prix, revenu s'il y en a un. Le bouton de l'élément choisi est encadré. |
+| `getPrototypeIdAt(screenX, screenY)` | Renvoie l'`id` du bouton sous le clic, ou `null`. Prend directement les **coordonnées d'écran de LibGDX** (origine en haut à gauche) : le contrôleur n'a rien à convertir. |
+| `setSelectedElementId(id)` | Mémorise l'élément à encadrer (`null` : aucun). C'est le contrôleur qui garde l'élément choisi : le HUD ne fait que l'afficher. |
+| `showRefusalFor(x, y, id)` | Affiche la raison d'un refus de construction, en **posant les questions au modèle** : `canAfford(id)` est appelée en premier (un `id` inconnu lève donc toujours une exception), puis le message dépend de `isInside(x, y)`, `canAfford(id)` et `canBuildAt(x, y, id)`. Le message disparaît au bout de 3 secondes. |
+| `clearMessage()` | Efface le message de refus. Le contrôleur l'appelle après une construction réussie. |
+| `dispose()` | Libère la police et la texture d'un pixel que le HUD a créées. `HudView` implémente `Disposable`. |
 
-Le HUD n'a besoin de rien d'autre que le modèle : son menu suit `getPrototypes()`, donc un bâtiment ajouté dans Tiled y apparaît sans toucher au Java.
+Le menu suit `getPrototypes()` : un bâtiment ajouté dans Tiled y apparaît sans toucher au Java.
 
 ### `IsometricProjection`
 
 ```java
 public IsometricProjection(int tileWidth, int tileHeight)
-public float toWorldX(int x, int y)
-public float toWorldY(int x, int y)
-public int toGridX(float worldX, float worldY)
-public int toGridY(float worldX, float worldY)
+public Vector2 gridToWorld(int gridX, int gridY)
+public Vector2 gridToWorld(int gridX, int gridY, Vector2 out)
+public GridPoint2 worldToGrid(float worldX, float worldY)
+public int getTileWidth()
+public int getTileHeight()
 ```
 
-* `tileWidth` et `tileHeight` : la taille du losange d'une case en pixels, donnée par `MapLoadResult.getTileWidth()` et `getTileHeight()`.
-* `toWorldX` / `toWorldY` : la position, dans le monde du jeu, où dessiner la case `(x, y)`. Utilisées par `IsometricMapView`.
-* `toGridX` / `toGridY` : la case qui se trouve sous un point du monde. Utilisées par le contrôleur, après avoir converti le clic avec la caméra (`camera.unproject`). Elles peuvent renvoyer une case hors de la carte : c'est `GameModel` qui refuse alors l'action, avec `false`.
-* Arrondir avec `Math.floor`, et pas avec un cast en `int`, qui arrondit vers 0 : sinon un clic juste à gauche ou au-dessus de la carte tombe sur la case 0.
-* Classe de calcul pur, sans LibGDX : elle se teste en JUnit. Propriété à tester : `toGridX(toWorldX(x, y), toWorldY(x, y)) == x`, et de même pour `y`.
-* Attention : le loader lit les cases avec `TiledMapTileLayer.getCell(x, y)`, où LibGDX compte les lignes **depuis le bas** de la carte Tiled. La projection doit suivre cette convention. Vérifier à l'œil que la carte affichée correspond à celle de Tiled.
+* `tileWidth` et `tileHeight` : la taille du losange d'une case en pixels, donnée par `MapLoadResult.getTileWidth()` et `getTileHeight()`. Une taille nulle ou négative lève une `IllegalArgumentException`.
+* Convention : la case `(0, 0)` est en haut, centrée sur l'origine du monde. `x` croissant descend vers la droite, `y` croissant descend vers la gauche, comme dans une carte isométrique de Tiled.
+* `gridToWorld` renvoie le coin bas-gauche du rectangle qui entoure le losange de la case. Elle est **surchargée** : la version avec `out` remplit un `Vector2` existant, pour ne pas créer un objet par case à chaque image.
+* `worldToGrid` renvoie la case sous un point du monde (après `camera.unproject`). Elle peut renvoyer une case hors de la carte : c'est `GameModel` qui refuse alors l'action, avec `false`.
+* Classe de calcul pur (`Vector2` et `GridPoint2` sont de simples classes de calcul de LibGDX) : elle se teste en JUnit sans lancer le jeu. **Tests à écrire**, par exemple : `worldToGrid` du centre de chaque case renvoie cette case.
 
-## Contrat 4 : contrôleur (*à attribuer*)
+## Contrat 4 : contrôleur (Hugo)
 
-* `GameController` (`controller`) hérite d'`InputAdapter` (LibGDX) et redéfinit `touchDown`, au lieu d'implémenter toutes les méthodes d'`InputProcessor`.
-* Il connaît le modèle, le HUD, la projection, la caméra du monde et celle du HUD. Il retient l'élément choisi (son `id`, `null` au départ).
+* `GameController` (`controller`) hérite d'`InputAdapter` (LibGDX) et redéfinit `touchDown(screenX, screenY, pointer, button)`, au lieu d'implémenter toutes les méthodes d'`InputProcessor`.
+* Il connaît le modèle, le HUD et la vue de la carte (pour sa caméra et sa projection). Il retient l'élément choisi (son `id`, `null` au départ).
 * **Clic gauche** :
-  1. si `hud.getMenuItemAt(...)` renvoie un `id` (clic converti avec la caméra du HUD), cet élément devient l'élément choisi, puis `hud.setSelectedElement(id)` ;
-  2. sinon, si un élément est choisi : conversion du clic en case `(x, y)` avec la caméra et la projection, puis `model.construct(x, y, id)`. En cas de succès, `hud.clearMessage()` ; en cas de refus, `hud.showRefusal(x, y, id)`.
-* **Clic droit** : conversion du clic en case, puis `model.destroyTopLayer(x, y)`. Un refus (rien à détruire) n'affiche rien.
+  1. si `hud.getPrototypeIdAt(screenX, screenY)` renvoie un `id`, cet élément devient l'élément choisi, puis `hud.setSelectedElementId(id)`. Un clic sur le bouton de l'élément déjà choisi le désélectionne (`null`) ;
+  2. sinon, si un élément est choisi : conversion du clic en point du monde avec `mapView.getCamera().unproject(...)`, puis en case avec `projection.worldToGrid(...)`, puis `model.construct(x, y, id)`. En cas de succès, `hud.clearMessage()` ; en cas de refus, `hud.showRefusalFor(x, y, id)` ;
+  3. sinon (aucun élément choisi), le clic est ignoré.
+* **Clic droit** : conversion du clic en case de la même façon, puis `model.destroyTopLayer(x, y)`. Un refus (rien à détruire) n'affiche rien.
 * Il n'applique **aucune** règle du jeu : il transmet les actions au modèle, et c'est le HUD qui demande au modèle la raison d'un refus.
-* Il écrit aussi `IsometricProjection` (contrat 3), puisqu'il en a besoin le premier pour transformer un clic en case.
 
 ## Contrat 5 : assemblage dans `UrbanisGame`
 
 `UrbanisGame` est le seul endroit qui connaît toutes les parties :
 
 1. `create()` :
-   * charge la carte avec `TiledMapLoader.load(...)` ;
+   * charge la carte avec `new TiledMapLoader().load(cheminDeLaCarte, nomDuCalqueDeSol)` ;
    * crée `new GameModel(result.getGameMap(), result.getFactory(), result.getSettings())` ;
-   * crée le `SpriteBatch`, la caméra du monde et celle du HUD, et `new IsometricProjection(result.getTileWidth(), result.getTileHeight())` ;
-   * crée `new IsometricMapView(model, result.getTextures(), projection)` et `new HudView(model)`, puis les inscrit avec `model.addObserver(...)` ;
+   * crée le `SpriteBatch` et `new IsometricProjection(result.getTileWidth(), result.getTileHeight())` ;
+   * crée `new IsometricMapView(model, result.getTextures(), projection)` et `new HudView(model, result.getTextures())`, puis **les inscrit** avec `model.addObserver(mapView)` et `model.addObserver(hud)` ;
    * crée le `GameController` et le donne à LibGDX avec `Gdx.input.setInputProcessor(controller)`.
-2. `render()` : appelle `model.advanceTime(Gdx.graphics.getDeltaTime())`, efface l'écran, dessine la carte avec la caméra du monde, puis le HUD avec la caméra du HUD (`batch.setProjectionMatrix(...)` entre les deux).
-3. `dispose()` : appelle `hud.dispose()`, `batch.dispose()`, puis `result.dispose()` (carte Tiled et textures).
+2. `render()` : appelle `model.advanceTime(Gdx.graphics.getDeltaTime())`, efface l'écran, puis `mapView.render(batch)` et `hud.render(batch)`, dans cet ordre (le HUD par-dessus la carte).
+3. `resize(width, height)` : appelle `mapView.resize(...)` et `hud.resize(...)`.
+4. `dispose()` : appelle `hud.dispose()`, `batch.dispose()`, puis `result.dispose()` (carte Tiled et textures).
 
 # Décisions prises
 
@@ -515,4 +533,6 @@ public int toGridY(float worldX, float worldY)
 * `PlaceableElement` vérifie elle-même ses règles avec `canBePlacedOn(String ground, String infraId)`. `Tile` vérifie que la couche visée et toutes celles au-dessus sont vides, puis range l'élément selon `getTargetLayer()` (voir « Ranger un élément dans la bonne couche de `Tile` »).
 * `construct` renvoie un `boolean`. Le HUD trouve la raison d'un refus avec `canAfford(id)`, `canBuildAt(x, y, id)` et `isInside(x, y)`.
 * Le loader crée et remplit la `PluggableFactory` puis la renvoie dans `MapLoadResult`, avec la `GameMap`, les `GameSettings` et les textures. La vue lit l'état uniquement par `GameModel` (voir « Contrats entre les parties »).
+* **La carte à jouer est choisie au lancement** (`./gradlew lwjgl3:run --args="maps/ma_carte.tmx"`, chemin relatif au dossier `assets`), sans recompiler. Sans argument, le jeu lance `maps/first_test.tmx`.
+* **Le calque de sol d'une carte s'appelle `ground`** dans Tiled.
 * Chaque modification du projet est notée dans la section « Suivi des modifications » de `Compte_Rendu.md`.
