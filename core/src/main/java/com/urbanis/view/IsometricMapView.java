@@ -39,7 +39,7 @@ public final class IsometricMapView implements Observer {
      * @param textures   texture lookup keyed by ground id and element id
      * @param projection shared isometric grid-to-world converter
      * @throws NullPointerException  if any argument is {@code null}
-     * @throws IllegalStateException if a ground or element id has no matching texture
+     * @throws IllegalStateException if a ground, placed element, or prototype id has no matching texture
      */
     public IsometricMapView(GameModel model,
                             Map<String, TextureRegion> textures,
@@ -55,6 +55,9 @@ public final class IsometricMapView implements Observer {
         this.mapHeight = model.getMapHeight();
         this.cachedLayers = new TextureRegion[totalLayers][mapWidth][mapHeight];
 
+        for (PlaceableElement prototype : model.getPrototypes()) {
+            getRequiredRegion(prototype.getId());
+        }
         refreshCache();
         centerCamera();
     }
