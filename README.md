@@ -1,33 +1,82 @@
 # Urbanis
 
-A [libGDX](https://libgdx.com/) project generated with [gdx-liftoff](https://github.com/libgdx/gdx-liftoff).
+Urbanis est un moteur de jeu de gestion en 2D isométrique, écrit en Java 21 avec [LibGDX](https://libgdx.com/). On y construit une ville tuile par tuile pour gagner de l'or.
 
-This project was generated with a template including simple application launchers and an empty `ApplicationAdapter` extension.
+Tout le contenu du jeu vient de l'éditeur de cartes [Tiled](https://www.mapeditor.org/) : la carte, les sols, les bâtiments, leurs prix, leurs revenus, leurs règles de placement et les réglages de la partie. On peut donc créer une nouvelle carte, et même de nouveaux bâtiments, sans modifier le code Java.
 
-## Platforms
+Dépôt GitHub : <https://github.com/Zouzow/Urbanis-Gestion-Game>
 
-- `core`: Main module with the application logic shared by all platforms.
-- `lwjgl3`: Primary desktop platform using LWJGL3; was called 'desktop' in older docs.
+## Prérequis
 
-## Gradle
+- Un **JDK 21** (par exemple [Eclipse Temurin](https://adoptium.net)), avec la commande `java` disponible ou la variable `JAVA_HOME` définie.
+- Une connexion Internet au premier lancement : Gradle se télécharge tout seul, avec les bibliothèques du jeu. Il n'est pas nécessaire de l'installer.
 
-This project uses [Gradle](https://gradle.org/) to manage dependencies.
-The Gradle wrapper was included, so you can run Gradle tasks using `gradlew.bat` or `./gradlew` commands.
-Useful Gradle tasks and flags:
+## Lancer le jeu rapidement
 
-- `--continue`: when using this flag, errors will not stop the tasks from running.
-- `--daemon`: thanks to this flag, Gradle daemon will be used to run chosen tasks.
-- `--offline`: when using this flag, cached dependency archives will be used.
-- `--refresh-dependencies`: this flag forces validation of all dependencies. Useful for snapshot versions.
-- `build`: builds sources and archives of every project.
-- `cleanEclipse`: removes Eclipse project data.
-- `cleanIdea`: removes IntelliJ project data.
-- `clean`: removes `build` folders, which store compiled classes and built archives.
-- `eclipse`: generates Eclipse project data.
-- `idea`: generates IntelliJ project data.
-- `lwjgl3:jar`: builds application's runnable jar, which can be found at `lwjgl3/build/libs`.
-- `lwjgl3:run`: starts the application.
-- `test`: runs unit tests (if any).
+Depuis le dossier du projet :
 
-Note that most tasks that are not specific to a single project can be run with `name:` prefix, where the `name` should be replaced with the ID of a specific project.
-For example, `core:clean` removes `build` folder only from the `core` project.
+| Système | Carte par défaut | Carte de son choix |
+| :-- | :-- | :-- |
+| Linux, macOS | `sh run.sh` | `sh run.sh maps/ma_carte.tmx` |
+| Windows | `run.bat` (ou un double-clic) | `run.bat maps\ma_carte.tmx` |
+
+Le script compile le projet puis ouvre le jeu. Le chemin de la carte est relatif au dossier `assets` (`assets/maps/ma_carte.tmx` est aussi accepté). Si la carte n'existe pas, le script affiche la liste des cartes disponibles.
+
+Le premier lancement peut prendre quelques minutes. Les suivants sont beaucoup plus rapides.
+
+## Compiler et lancer sans les scripts
+
+Le projet utilise le wrapper Gradle (`./gradlew` sous Linux et macOS, `gradlew.bat` sous Windows) :
+
+| Commande | Effet |
+| :-- | :-- |
+| `./gradlew build` | Compile le projet et lance les tests |
+| `./gradlew test` | Lance uniquement les tests JUnit |
+| `./gradlew lwjgl3:run` | Lance le jeu sur la carte par défaut |
+| `./gradlew lwjgl3:run --args="maps/ma_carte.tmx"` | Lance le jeu sur une autre carte |
+| `./gradlew javadoc` | Génère la Javadoc dans `core/build/docs/javadoc` |
+
+## Jouer
+
+| Action | Commande |
+| :-- | :-- |
+| Choisir un élément à construire | Clic gauche sur son bouton dans le menu (un second clic le désélectionne) |
+| Construire l'élément choisi | Clic gauche sur une tuile |
+| Détruire | Clic droit sur une tuile |
+
+- Chaque tuile a un sol fixe (couche 0) et deux couches constructibles : une infrastructure (couche 1, par exemple du béton ou un pont) et une construction (couche 2, par exemple une maison ou un champ).
+- Un élément ne se pose que sur le sol et l'infrastructure qu'il demande. On ne construit rien sur une tuile dont la couche 2 est occupée.
+- Construire coûte de l'or. Si la construction est refusée (hors de la carte, pas assez d'or, tuile incompatible), rien n'est payé et le menu affiche la raison.
+- Détruire est gratuit et ne rembourse rien. On détruit toujours de haut en bas : la couche 2, puis la couche 1. Le sol est indestructible.
+- À intervalle régulier, chaque bâtiment producteur rapporte son revenu. Si la carte fixe un objectif d'or, le jeu indique quand il est atteint, puis la partie continue.
+
+## Créer sa propre carte
+
+Une carte se crée dans Tiled et se place dans `assets/maps`. Elle se lance ensuite avec `sh run.sh maps/ma_carte.tmx` ou `run.bat maps\ma_carte.tmx`.
+
+Le guide pas à pas (calques, tileset, propriétés des tuiles et de la carte) est dans [`GUIDE_TILED.md`](GUIDE_TILED.md). Si la carte contient une erreur, le jeu s'arrête avec un message qui dit quoi corriger.
+
+## Architecture
+
+Le code est dans `core/src/main/java/com/urbanis` et suit le modèle MVC :
+
+| Package | Rôle |
+| :-- | :-- |
+| `model` | Règles du jeu en Java pur, sans LibGDX : or, temps, grille, éléments constructibles |
+| `loader` | Lecture de la carte Tiled et création des objets du modèle |
+| `view` | Affichage isométrique de la carte et du menu (HUD) |
+| `controller` | Transformation des clics en actions sur le modèle |
+| `UrbanisGame` | Assemblage de toutes les parties et boucle de jeu |
+
+Patrons de conception utilisés :
+
+- **MVC** : les règles, l'affichage et les entrées sont séparés.
+- **Observer** : le modèle prévient les vues quand l'or ou la carte change, sans les connaître.
+- **Prototype** et **Pluggable Factory** : chaque élément décrit dans Tiled devient un prototype, et chaque construction en est un clone.
+
+## Équipe
+
+- Hugo Deville
+- Enzo Bermond
+- Rémi Recayte
+- Marko Gabel
