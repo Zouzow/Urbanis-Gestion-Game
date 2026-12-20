@@ -33,7 +33,7 @@ public class Lwjgl3Launcher {
             }
         }
 
-        String mapPath = args.length > 0 ? args[0] : "maps/first_test.tmx";
+        String mapPath = args.length > 0 ? args[0] : "maps/first_map.tmx";
         new Lwjgl3Application(new UrbanisGame(mapPath), createConfiguration());
     }
 
