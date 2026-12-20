@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <map version="1.10" tiledversion="1.12.2" orientation="isometric" renderorder="right-down" width="20" height="20" tilewidth="64" tileheight="32" infinite="0" nextlayerid="2" nextobjectid="1">
+ <properties>
+  <property name="goalBalance" type="int" value="1000"/>
+  <property name="incomeInterval" type="float" value="1"/>
+  <property name="mapName" value="test"/>
+  <property name="startingBalance" type="int" value="100"/>
+ </properties>
  <layer id="1" name="Calque de Tuiles 1" width="20" height="20">
   <properties>
    <property name="goalBalance" type="int" value="0"/>
    <property name="incomeInterval" type="float" value="0"/>
-   <property name="mapName" value=""/>
+   <property name="mapName" value="test"/>
    <property name="startingBalance" type="int" value="0"/>
   </properties>
   <data encoding="csv">
