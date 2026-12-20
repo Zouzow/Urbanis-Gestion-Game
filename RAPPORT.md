@@ -1,0 +1,423 @@
+# Rapport de projet : développement d'un moteur de jeu 2D avec LibGDX
+
+## Urbanis : moteur de jeu de gestion isométrique piloté par Tiled
+
+Dépôt GitHub : <https://github.com/Zouzow/Urbanis-Gestion-Game>
+
+## Équipe et contributions
+
+| Nom | Prénom | Numéro d'étudiant | Rôle |
+| :-- | :-- | :-- | :-- |
+| DEVILLE | Hugo | 22411738 | Développeur du modèle du jeu (`GameModel`, `GameSettings`, `PluggableFactory`), du contrôleur et de l'assemblage MVC ; architecture et documentation |
+| BERMOND | Enzo | 22406710 | Développeur de la grille (`Tile`, `GameMap`) et du chargement des cartes Tiled (`TiledMapLoader`) |
+| RECAYTE | Rémi | 22408253 | Développeur des éléments constructibles (`entity`), du patron Observer et de l'affichage isométrique (`view`) |
+| GABEL | Marko | **[À COMPLÉTER : numéro]** | **[À COMPLÉTER : rôle de développeur Java]** |
+
+> **[À SUPPRIMER AVANT LE RENDU]** Le prof pénalise un nom ou un numéro manquant ou mal écrit. Chacun vérifie sa ligne. Chaque membre doit aussi avoir contribué au **code Java** : un rôle sans code Java est pénalisé.
+
+---
+
+## Section 1. Introduction
+
+### Contexte
+
+Ce projet a été réalisé dans le cadre du cours de programmation orientée objet en Java (L3 Informatique). Le sujet demande de développer un moteur de jeu 2D avec la bibliothèque LibGDX, que l'on enrichit depuis l'éditeur de cartes Tiled sans jamais modifier le code Java.
+
+Nous avons choisi un **jeu de gestion de ville en vue isométrique**, inspiré de Polytopia pour l'affichage et de Cities: Skylines pour le jeu. Le joueur construit sa ville tuile par tuile, dépense de l'or pour construire et en gagne grâce aux bâtiments producteurs.
+
+### Objectifs
+
+1. **Un moteur extensible depuis Tiled.** La carte, les sols, les bâtiments (prix, revenu, règles de placement) et les réglages de la partie sont tous décrits dans Tiled. Aucun identifiant de bâtiment n'est écrit dans le code Java. Une personne extérieure doit pouvoir créer sa propre carte, avec ses propres bâtiments, à l'aide de notre guide, puis y jouer.
+2. **Une programmation orientée objet simple et maîtrisée** : encapsulation, héritage, polymorphisme, classes abstraites, interfaces, exceptions et collections, chacun utilisé pour une vraie raison.
+3. **Des patrons de conception du cours utilisés à bon escient** : MVC, Observer, Prototype et Pluggable Factory, chacun pour résoudre un problème précis du projet.
+4. **Un code propre, testé et documenté** : séparation MVC, Javadoc en anglais, tests JUnit sur le modèle.
+
+---
+
+## Section 2. Présentation du projet
+
+### Technologies et outils utilisés
+
+| Outil | Version | Usage |
+| :-- | :-- | :-- |
+| Java | 21 | Langage du projet |
+| LibGDX | 1.14.2 | Fenêtre, affichage, entrées souris, lecture des cartes `.tmx` |
+| Tiled | **[À COMPLÉTER : version]** | Création des cartes et du tileset |
+| Gradle | 9.9.2 (wrapper) | Compilation, tests, lancement |
+| JUnit | 6.1.3 | Tests unitaires du modèle |
+| Git et GitHub | — | Versions, une branche par fonctionnalité, pull requests relues |
+| gdx-liftoff | — | Génération du squelette du projet LibGDX |
+| IDE | **[À COMPLÉTER : IntelliJ IDEA, VS Code…]** | Développement |
+
+### Fonctionnalités implémentées
+
+**Le monde**
+- Une carte en grille, affichée en vue isométrique.
+- Chaque tuile a trois couches :
+  - la couche 0, le sol, fixe et non constructible (par exemple la terre ou l'eau) ;
+  - la couche 1, une infrastructure (par exemple du béton ou un pont) ;
+  - la couche 2, une construction (par exemple une maison, un champ ou une route).
+
+**Construire et détruire**
+- Un menu (HUD) liste tous les éléments constructibles lus dans Tiled, avec leur prix. Un bouton est grisé quand le joueur n'a pas assez d'or.
+- Clic gauche sur un bouton pour choisir un élément, puis clic gauche sur une tuile pour le construire.
+- Un élément ne se pose que sur le sol et l'infrastructure qu'il demande. Par exemple, une maison se pose sur de la terre couverte de béton, et un pont sur de l'eau vide.
+- On ne construit rien sur une tuile dont la couche 2 est occupée.
+- Une construction refusée ne coûte rien. Le menu affiche la raison du refus : hors de la carte, pas assez d'or, ou tuile incompatible.
+- Clic droit pour détruire. On détruit de haut en bas (la couche 2, puis la couche 1) ; le sol est indestructible. Détruire est gratuit et ne rembourse rien.
+
+**L'économie**
+- La partie commence avec un solde d'or fixé par la carte.
+- À intervalle régulier, chaque bâtiment producteur rapporte son revenu.
+- Objectif facultatif : le jeu signale quand le solde atteint l'objectif, puis la partie continue. Un objectif de `0` signifie une partie sans fin.
+
+**Le chargement**
+- La carte à jouer est choisie au lancement, sans recompiler.
+- Une carte invalide est refusée avec un message qui dit quoi corriger. Par exemple :
+  - une propriété manquante ;
+  - une case de sol vide ;
+  - un élément qui demande un sol ou une infrastructure inconnus ;
+  - deux éléments avec le même identifiant.
+
+**[À COMPLÉTER : fonctionnalités ajoutées d'ici le rendu, par exemple le déplacement et le zoom de la caméra.]**
+
+### Configuration et ajout de contenu avec Tiled
+
+> **[À COMPLÉTER avec Enzo, en cohérence avec `GUIDE_TILED.md`.]** Le guide pas à pas est dans `GUIDE_TILED.md`. Cette section en donne le principe.
+
+**Créer une carte**
+1. Dans Tiled, créer une carte isométrique et un tileset dont chaque tuile porte des propriétés personnalisées (voir le tableau ci-dessous).
+2. Peindre le sol dans un calque de tuiles nommé `ground`. Chaque case doit contenir un sol.
+3. Renseigner les réglages de la partie dans les **propriétés de la carte** (Map > Map Properties).
+4. Enregistrer la carte dans `assets/maps`, puis la lancer avec `sh run.sh maps/ma_carte.tmx` (ou `run.bat maps\ma_carte.tmx`).
+
+**Propriétés de la carte**
+
+| Propriété | Type | Rôle |
+| :-- | :-- | :-- |
+| `mapName` | texte | Nom affiché en haut du menu |
+| `startingBalance` | int | Or au début de la partie (au moins 0) |
+| `incomeInterval` | float | Temps entre deux versements des revenus, en secondes (strictement positif) |
+| `goalBalance` | int | Or à atteindre ; `0` pour une partie sans objectif |
+
+**Propriétés des tuiles du tileset**
+
+| Propriété | Type | Pour qui | Rôle |
+| :-- | :-- | :-- | :-- |
+| `id` | texte | toutes | Identifiant unique (par exemple `LAND`, `CONCRETE`, `HOUSE`) |
+| `layer` | int | toutes | `0` pour un sol, `1` pour une infrastructure, `2` pour une construction |
+| `price` | int | couches 1 et 2 | Prix en or |
+| `requiredGround` | texte | couches 1 et 2 | Sol exigé (l'`id` d'un sol) |
+| `requiredInfra` | texte | couche 2 | Infrastructure exigée : `EMPTY` (aucune) ou l'`id` d'une infrastructure |
+| `income` | int | couche 2 (facultatif) | Or rapporté à chaque versement ; `0` par défaut |
+
+**Ajouter un nouveau bâtiment** se fait uniquement dans Tiled : on ajoute une image au tileset et on lui donne ses propriétés. Le moteur le crée au chargement et l'ajoute au menu, sans aucune ligne de Java.
+
+**Comment le moteur interprète la carte**
+- `TiledMapLoader` lit la carte avec le `TmxMapLoader` de LibGDX.
+- Pour chaque tuile du tileset qui a un `id` et un `layer`, il fait selon la couche :
+  - couche 0 : il enregistre un sol ;
+  - couche 1 : il crée un prototype `Infrastructure` ;
+  - couche 2 avec un revenu positif : un `IncomeElement` ;
+  - couche 2 sans revenu : un `NonIncomeElement`.
+- Il range chaque prototype dans la `PluggableFactory`, et chaque image sous son `id`.
+- Il construit la grille du modèle (`GameMap`) à partir du calque `ground`.
+- Il vérifie que chaque sol et chaque infrastructure demandés existent bien dans la carte.
+- Il lit les réglages de la partie dans les propriétés de la carte, et `GameSettings` vérifie leurs valeurs.
+
+### Compilation et exécution
+
+**Prérequis**
+- Un JDK 21 (par exemple Eclipse Temurin).
+- Une connexion Internet au premier lancement : le wrapper Gradle télécharge Gradle, LibGDX et JUnit. Il n'y a rien d'autre à installer.
+
+**Compiler**
+
+```sh
+./gradlew build      # compile et lance les tests (gradlew.bat build sous Windows)
+./gradlew test       # lance uniquement les tests
+./gradlew javadoc    # génère la Javadoc dans core/build/docs/javadoc
+```
+
+**Lancer le jeu**
+
+| Système | Carte par défaut | Carte de son choix |
+| :-- | :-- | :-- |
+| Linux, macOS | `sh run.sh` | `sh run.sh maps/ma_carte.tmx` |
+| Windows | `run.bat` (ou un double-clic) | `run.bat maps\ma_carte.tmx` |
+
+Le chemin de la carte est relatif au dossier `assets`. Sans les scripts : `./gradlew lwjgl3:run --args="maps/ma_carte.tmx"`.
+
+---
+
+## Section 3. Présentation technique du projet et contributions
+
+### Architecture générale du moteur de jeu
+
+Le moteur suit le patron **MVC** du cours. Le code est dans `core/src/main/java/com/urbanis` :
+
+| Package | Rôle | Dépend de LibGDX ? |
+| :-- | :-- | :-- |
+| `model` | État de la partie et toutes les règles du jeu : grille, éléments, or, temps | **Non** : Java pur, testable sans fenêtre |
+| `model.observer` | Patron Observer (`Observable`, `Observer`) | Non |
+| `model.entity` | Éléments constructibles et leur hiérarchie (Prototype) | Non |
+| `model.factory` | Pluggable Factory | Non |
+| `model.grid` | Grille (`GameMap`) et tuiles à couches (`Tile`) | Non |
+| `loader` | Traduction d'une carte Tiled en objets du modèle | Oui |
+| `view` | Affichage isométrique et menu (HUD) | Oui |
+| `controller` | Transformation des clics en actions sur le modèle | Oui |
+| `UrbanisGame` | Assemblage de toutes les parties et boucle de jeu | Oui |
+
+**Sens des dépendances.** Le modèle ne connaît ni la vue, ni le contrôleur, ni LibGDX. Les vues lisent le modèle sans jamais le modifier. Le contrôleur agit sur le modèle. `UrbanisGame` est la seule classe qui connaît toutes les parties.
+
+**Déroulement d'un clic.**
+1. Le contrôleur convertit la position du clic en case de la grille, grâce à la caméra et à `IsometricProjection`.
+2. Il appelle `model.construct(x, y, id)`.
+3. Le modèle applique les règles, débite l'or, puis appelle `notifyObservers()`.
+4. Les deux vues relisent l'état du modèle dans `update()`.
+
+**Diagramme de classes**
+
+> **[À FAIRE : exporter ce diagramme en image pour le PDF.]** GitHub l'affiche directement.
+
+```mermaid
+classDiagram
+    direction TB
+
+    class Observable {
+        <<abstract>>
+        -List~Observer~ observers
+        +addObserver(Observer)
+        +removeObserver(Observer)
+        #notifyObservers()
+    }
+    class Observer {
+        <<interface>>
+        +update()
+    }
+
+    class GameModel {
+        -GameMap map
+        -PluggableFactory factory
+        -GameSettings settings
+        -int balance
+        +construct(x, y, id) boolean
+        +destroyTopLayer(x, y) boolean
+        +advanceTime(deltaSeconds)
+        +canAfford(id) boolean
+        +canBuildAt(x, y, id) boolean
+        +isGoalReached() boolean
+    }
+    class GameSettings {
+        +getStartingBalance() int
+        +getIncomeInterval() float
+        +getGoalBalance() int
+        +hasGoal() boolean
+    }
+    class GameMap {
+        -Tile[][] tiles
+        +isInside(x, y) boolean
+        +getTile(x, y) Tile
+        +getTotalIncome() int
+    }
+    class Tile {
+        -String ground
+        -PlaceableElement[] layers
+        +canPlace(element) boolean
+        +place(element) boolean
+        +destroyTopLayer() boolean
+        +getIncome() int
+    }
+    class PluggableFactory {
+        -Map~String, PlaceableElement~ prototypes
+        +addPrototype(prototype)
+        +build(id) PlaceableElement
+        +getPrototypes() Collection
+    }
+    class PlaceableElement {
+        <<abstract>>
+        -String id
+        -int price
+        -int targetLayer
+        -String requiredGround
+        -String requiredInfra
+        +getIncome() int
+        +canBePlacedOn(ground, infraId) boolean
+        +clone() PlaceableElement
+    }
+    class Infrastructure
+    class IncomeElement {
+        -int income
+        +getIncome() int
+    }
+    class NonIncomeElement
+
+    class TiledMapLoader {
+        +load(filePath, groundLayerName) MapLoadResult
+    }
+    class MapLoadResult
+
+    class IsometricMapView
+    class HudView
+    class IsometricProjection {
+        +gridToWorld(x, y) Vector2
+        +gridToWorld(x, y, out) Vector2
+        +worldToGrid(worldX, worldY) GridPoint2
+    }
+    class GameController {
+        +touchDown(screenX, screenY, pointer, button) boolean
+    }
+    class UrbanisGame
+
+    Observable <|-- GameModel
+    Observable o-- Observer
+    Observer <|.. IsometricMapView
+    Observer <|.. HudView
+
+    GameModel *-- GameMap
+    GameModel *-- PluggableFactory
+    GameModel *-- GameSettings
+    GameMap *-- Tile
+    Tile o-- PlaceableElement
+    PluggableFactory o-- PlaceableElement : prototypes
+
+    PlaceableElement <|-- Infrastructure
+    PlaceableElement <|-- IncomeElement
+    PlaceableElement <|-- NonIncomeElement
+
+    TiledMapLoader ..> MapLoadResult : creates
+    MapLoadResult --> GameMap
+    MapLoadResult --> PluggableFactory
+    MapLoadResult --> GameSettings
+
+    IsometricMapView --> GameModel : reads
+    HudView --> GameModel : reads
+    IsometricMapView --> IsometricProjection
+    GameController --> GameModel : acts on
+    GameController --> IsometricMapView
+    GameController --> HudView
+
+    UrbanisGame ..> TiledMapLoader
+    UrbanisGame --> GameModel
+    UrbanisGame --> IsometricMapView
+    UrbanisGame --> HudView
+    UrbanisGame ..> GameController
+```
+
+### Patrons de conception
+
+| Patron | Problème résolu | Mise en œuvre |
+| :-- | :-- | :-- |
+| **MVC** | Ne pas mélanger les règles du jeu avec l'affichage LibGDX ; pouvoir tester le modèle sans fenêtre ; coder à plusieurs en parallèle. | `model` en Java pur, `view` qui ne fait qu'afficher, `controller` qui transmet les clics. `UrbanisGame` joue le rôle de la classe principale du cours, qui crée et relie les trois. |
+| **Observer** | Mettre à jour la carte et le compteur d'or quand l'état change (construction, revenus), sans que le modèle connaisse les vues. | `GameModel` hérite de la classe abstraite `Observable` et appelle `notifyObservers()` après chaque changement. `IsometricMapView` et `HudView` implémentent l'interface `Observer` et relisent le modèle dans `update()`. Elles sont inscrites par `UrbanisGame`, et non par elles-mêmes. |
+| **Prototype** | Créer chaque construction à partir d'un modèle lu dans Tiled, sans connaître sa classe concrète. | `PlaceableElement` implémente `Cloneable`. Le clonage (`super.clone()`) est écrit une seule fois, dans la classe mère. |
+| **Pluggable Factory** | Ajouter un bâtiment depuis Tiled sans écrire une méthode `buildX()` par type, comme dans la version du cours. | `PluggableFactory` range les prototypes dans une `Map<String, PlaceableElement>` remplie par le loader. `build(id)` renvoie un clone du prototype demandé. |
+
+Nous n'avons pas ajouté d'autre patron : chacun de ceux-ci répond à un problème réel du projet.
+
+> **[À COMPLÉTER : justifier honnêtement le clonage.]** Aujourd'hui, un élément posé n'a pas d'état propre, mais le clonage garantit que chaque construction est une instance indépendante. Il deviendra indispensable avec un état par bâtiment, comme un niveau d'amélioration.
+
+### Notions de programmation orientée objet
+
+| Notion | Où dans le code |
+| :-- | :-- |
+| **Encapsulation** | Attributs `private` (et `final` dès que possible) partout. Le solde n'a pas de setter. Les collections sont renvoyées en lecture seule (`getPrototypes()`, `getTextures()`). Les vues ne reçoivent jamais la grille ni les tuiles. |
+| **Classe abstraite** | `PlaceableElement` regroupe les attributs, les vérifications et le clonage communs. `Observable` regroupe la gestion de la liste des observateurs. |
+| **Interface** | `Observer`, un contrat sans état, implémenté par les deux vues. |
+| **Héritage** | `Infrastructure`, `IncomeElement` et `NonIncomeElement` héritent de `PlaceableElement`. `GameModel` hérite d'`Observable`. `GameController` hérite d'`InputAdapter` et `UrbanisGame` d'`ApplicationAdapter` (LibGDX). |
+| **Polymorphisme et redéfinition** | `getIncome()` renvoie 0 dans `PlaceableElement` et est redéfinie dans `IncomeElement` : la grille additionne les revenus sans jamais tester le type d'un élément (aucun `instanceof`). LibGDX appelle `touchDown`, `create` et `render` sans connaître nos classes. |
+| **Surcharge** | `IsometricProjection.gridToWorld(x, y)` et `gridToWorld(x, y, out)`. La seconde réutilise un vecteur existant pour ne pas créer d'objet à chaque image. |
+| **Exceptions** | Une erreur de programmation ou de carte lève une exception avec un message clair : `IllegalArgumentException` (prix négatif, propriété Tiled manquante, identifiant inconnu) ou `NullPointerException`. Un refus normal du jeu (pas assez d'or) n'est **pas** une exception : `construct` renvoie `false`. |
+| **Collections** | `Map` des prototypes dans la factory, `List` des observateurs, tableaux de tuiles et de couches, `Set` des sols et infrastructures connus dans le loader. |
+| **L'objet applique ses propres règles** | `PlaceableElement.canBePlacedOn` vérifie le sol et l'infrastructure. `Tile.canPlace` vérifie les couches. `GameSettings` vérifie ses valeurs dans son constructeur. `GameModel` ne fait que coordonner, et ajoute ce qui n'appartient à personne d'autre : l'or et le temps. |
+
+**Choix volontaires**
+- Aucun `enum` ni `static`, en dehors du `main` du lanceur : les sols et les identifiants sont des `String` venus de Tiled. C'est justement ce qui permet d'ajouter un sol ou un bâtiment sans modifier le Java.
+- Pas de `record` : nous avons préféré des classes classiques, avec attributs privés, constructeur qui vérifie les paramètres et getters.
+
+### Tests
+
+Le modèle est couvert par 82 tests JUnit (`./gradlew test`), possibles parce qu'il ne dépend pas de LibGDX et que le temps lui est donné en paramètre (`advanceTime`) :
+
+| Classe testée | Tests |
+| :-- | :-- |
+| `GameModel` | 41 |
+| `PlaceableElement` et ses sous-classes | 17 |
+| `GameSettings` | 13 |
+| `PluggableFactory` | 11 |
+
+**[À COMPLÉTER : tests de `Tile`, `GameMap` et `IsometricProjection` quand ils seront ajoutés.]**
+
+### Utiliser et étendre la librairie du moteur de jeu
+
+**Sans écrire de Java (cas prévu pour l'utilisateur)**
+- Nouvelle carte, nouveau sol, nouveau bâtiment, autres prix, revenus, règles de placement ou réglages de partie : tout se fait dans Tiled (voir la section 2).
+
+**En Java**
+
+| Pour… | Il faut… |
+| :-- | :-- |
+| Un nouveau type d'élément avec un comportement propre (par exemple un bâtiment qui coûte un entretien) | Hériter de `PlaceableElement` et redéfinir la méthode concernée (par exemple `getIncome()`), puis indiquer dans `TiledMapLoader.createPrototype` quand le créer. Le reste du moteur (factory, grille, modèle, vues) l'utilise sans modification, grâce au polymorphisme et au clonage. |
+| Un nouvel affichage (par exemple une mini-carte ou des statistiques) | Implémenter `Observer`, lire l'état avec les getters de `GameModel`, puis l'inscrire dans `UrbanisGame` avec `model.addObserver(...)`. Le modèle n'est pas modifié. |
+| De nouvelles commandes (clavier, molette) | Redéfinir la méthode correspondante d'`InputAdapter` dans `GameController`, qui appelle le modèle. |
+| Une nouvelle règle du jeu | La placer dans la classe qui possède les données (`PlaceableElement`, `Tile` ou `GameModel`), et la tester en JUnit sans lancer le jeu. |
+
+### Répartition des tâches
+
+> **[À COMPLÉTER PAR CHACUN : une estimation honnête des heures ou du pourcentage. Le prof précise que ça n'a pas forcément d'impact sur la note, mais que ça doit être juste.]**
+
+| Membre | Contributions au code Java | Autres contributions | Temps estimé |
+| :-- | :-- | :-- | :-- |
+| Hugo DEVILLE | `PluggableFactory`, `GameSettings`, `GameModel` (avec leurs tests), `GameController`, assemblage dans `UrbanisGame` ; retouches des entités (`canBePlacedOn`, vérifications des paramètres) | Architecture et contrats entre les parties (`Urbanis.md`), relecture des pull requests, scripts de lancement, README, rapport | **[À COMPLÉTER]** |
+| Enzo BERMOND | `Tile`, `GameMap`, `TiledMapLoader`, `MapLoadResult` | Carte et tileset Tiled, `GUIDE_TILED.md` **[À CONFIRMER]** | **[À COMPLÉTER]** |
+| Rémi RECAYTE | `Observable`, `Observer`, `PlaceableElement`, `Infrastructure`, `IncomeElement`, `NonIncomeElement` (avec leurs tests), `IsometricProjection`, `IsometricMapView`, `HudView` | **[À COMPLÉTER]** | **[À COMPLÉTER]** |
+| Marko GABEL | **[À COMPLÉTER : contribution au code Java obligatoire]** | **[À COMPLÉTER]** | **[À COMPLÉTER]** |
+
+**Organisation**
+- Une branche par fonctionnalité, fusionnée dans `main` par une pull request relue.
+- Des contrats écrits à l'avance entre les parties (ce que renvoie le loader, l'API du modèle, les règles de la vue et du contrôleur), pour coder en parallèle sans se bloquer.
+- Un journal des modifications dans `Compte_Rendu.md`.
+
+---
+
+## Section 4. Conclusion et perspectives
+
+### Bilan
+
+**[À COMPLÉTER à la fin du projet : objectifs atteints, avec la liste des objectifs de la section 1.]**
+
+### Défis rencontrés
+
+**[À COMPLÉTER. Pistes :]**
+- Faire correspondre un clic à l'écran avec une case de la grille isométrique : l'axe `y` de Tiled part du haut, celui de LibGDX du bas, et les images des sols sont plus hautes que le losange logique.
+- Coordonner quatre personnes sur des parties qui dépendent les unes des autres : nous avons écrit des contrats entre les parties avant de coder.
+- Respecter les contraintes du cours (pas d'`enum` ni de `static`) tout en gardant un code simple : les identifiants viennent de Tiled, sous forme de `String`.
+- Une fusion qui cassait la compilation de `main` a dû être annulée, puis le loader a été réécrit.
+- Donner des messages d'erreur clairs pour une carte mal construite, puisque l'utilisateur crée ses cartes lui-même.
+
+### Perspectives
+
+- **Niveaux d'amélioration des bâtiments** : chaque bâtiment aurait son propre niveau, ce qui donnerait tout son sens au clonage du patron Prototype.
+- **Sauvegarde et chargement d'une partie**, par exemple en JSON (le patron Memento du cours s'y prêterait).
+- D'autres ressources que l'or (population, énergie…), décrites elles aussi dans Tiled.
+- Des bonus de voisinage (un champ rapporte plus près d'une ferme), configurables dans Tiled.
+- **[À COMPLÉTER]**
+
+---
+
+## Annexes
+
+### Ressources utilisées
+
+- Documentation de LibGDX : <https://libgdx.com/wiki/>
+- Documentation de Tiled : <https://doc.mapeditor.org/>
+- gdx-liftoff, générateur de projets LibGDX : <https://github.com/libgdx/gdx-liftoff>
+- Cours de programmation orientée objet et de patrons de conception (CM8, CM9 et supports « patrons de création, comportementaux, structurels et hybrides »)
+- **[À COMPLÉTER : tutoriels ou articles utilisés par chacun]**
+
+### Documents du dépôt
+
+- `README.md` : compiler et lancer rapidement
+- `GUIDE_TILED.md` : créer sa propre carte
+- `Urbanis.md` : sujet, conception et contrats entre les parties
+- `Compte_Rendu.md` : journal des modifications
