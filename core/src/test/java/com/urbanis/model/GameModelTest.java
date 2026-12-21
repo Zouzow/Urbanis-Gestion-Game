@@ -107,6 +107,15 @@ class GameModelTest {
     }
 
     @Test
+    void removedObserverIsNoLongerNotified() {
+        model.removeObserver(observer);
+
+        model.construct(0, 0, "CONCRETE");
+
+        Assertions.assertEquals(0, observer.updates);
+    }
+
+    @Test
     void eachConstructionPlacesANewCopyOfThePrototype() {
         model.construct(0, 0, "CONCRETE");
         model.construct(1, 0, "CONCRETE");

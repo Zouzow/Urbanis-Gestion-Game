@@ -29,6 +29,7 @@ public class UrbanisGame extends ApplicationAdapter {
     private SpriteBatch batch;
     private IsometricMapView mapView;
     private HudView hud;
+    private GameController controller;
 
     /**
      * Creates the game for the given map. Nothing is loaded until LibGDX calls {@link #create()}.
@@ -61,16 +62,19 @@ public class UrbanisGame extends ApplicationAdapter {
         model.addObserver(mapView);
         model.addObserver(hud);
 
-        Gdx.input.setInputProcessor(new GameController(model, mapView, hud));
+        controller = new GameController(model, mapView, hud);
+        Gdx.input.setInputProcessor(controller);
     }
 
     /**
-     * Advances the time of the game, then draws the map and the HUD over it.
+     * Advances the time of the game and moves the camera, then draws the map and the HUD over it.
      * Time comes first so that income paid during this frame is already displayed.
      */
     @Override
     public void render() {
-        model.advanceTime(Gdx.graphics.getDeltaTime());
+        float deltaSeconds = Gdx.graphics.getDeltaTime();
+        model.advanceTime(deltaSeconds);
+        controller.update(deltaSeconds);
         ScreenUtils.clear(0.07f, 0.08f, 0.11f, 1f);
         mapView.render(batch);
         hud.render(batch);

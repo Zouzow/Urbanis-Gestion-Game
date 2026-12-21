@@ -199,12 +199,14 @@ Urbanis-Gestion-Game/
 │   │   └── MapLoadResult.java    <-- Résultat du chargement : GameMap + PluggableFactory + GameSettings + textures + taille des tuiles (Disposable)
 │   │
 │   ├── view/                     <-- Rendu graphique (Implémente Observer)
-│   │   ├── IsometricMapView.java <-- Affiche les 3 couches via le dictionnaire de TextureRegion
+│   │   ├── IsometricMapView.java <-- Affiche les 3 couches via le dictionnaire de TextureRegion, déplace et zoome la caméra
 │   │   ├── HudView.java          <-- Affiche l'or, le menu de construction dynamique et les alertes
+│   │   ├── BuildButton.java      <-- Un bouton du menu de construction (prototype, icône, position, prix abordable ou non)
+│   │   ├── HudPainter.java       <-- Dessine les rectangles, bordures et textes du HUD, partagé par HudView et BuildButton
 │   │   └── IsometricProjection.java <-- Conversion case (x, y) <-> position dans le monde, partagée avec le contrôleur
 │   │
 │   ├── controller/               <-- Entrées utilisateur
-│   │   └── GameController.java   <-- Clic souris -> coordonnées grille (x, y) -> appelle GameModel
+│   │   └── GameController.java   <-- Clic souris -> coordonnées grille (x, y) -> appelle GameModel ; flèches et molette -> caméra
 │   │
 │   └── UrbanisGame.java          <-- Point d'entrée : lance le Loader et connecte MVC
 │
@@ -411,8 +413,10 @@ La vue affiche le modèle et rien d'autre. Elle utilise LibGDX, mais ne contient
 | `IsometricMapView` | Dessine la carte : le sol et les couches 1 et 2 de chaque case. Possède la caméra du monde. |
 | `HudView` | Dessine l'interface fixe : nom de la carte, or, objectif, menu de construction, message de refus. Possède la caméra de l'écran. |
 | `IsometricProjection` | Convertit une case `(x, y)` en position dans le monde, et l'inverse. Utilisée par la vue **et** par le contrôleur. |
+| `BuildButton` | Un bouton du menu de construction : son prototype, son icône, sa position et s'il est abordable. Il sait se dessiner et dire si un clic le touche. |
+| `HudPainter` | Dessine les rectangles, les bordures et les textes du HUD. Partagé par `HudView` et `BuildButton`, pour écrire ce code une seule fois. Possède la police et la texture d'un pixel. |
 
-Les trois classes sont `final` et écrites par Rémi.
+Toutes les classes sont `final`. `BuildButton` et `HudPainter` ne sont visibles que dans le package `view` : ce sont des outils internes du HUD. Les classes sont écrites par Rémi, sauf `HudPainter` (Hugo) ; le déplacement et le zoom de la caméra sont de Marko.
 
 ### Principe commun aux deux vues : Observer
 
@@ -439,7 +443,6 @@ public IsometricMapView(GameModel model, Map<String, TextureRegion> textures, Is
 public void update()
 public void render(SpriteBatch batch)
 public void resize(int viewportWidth, int viewportHeight)
-private void centerCamera()
 public OrthographicCamera getCamera()
 public IsometricProjection getProjection()
 public void moveCamera(float dx, float dy)
@@ -453,11 +456,10 @@ public void zoomCamera(float amount)
   * les images des couches 1 et 2 sont posées avec leur coin bas-gauche sur celui du losange de la case.
   
   La règle que doivent suivre les images (taille, position de la base) est **à fixer** et à écrire dans `GUIDE_TILED.md`.
-* **`getCamera()`** sert au contrôleur pour convertir un clic avec `camera.unproject(...)`, avec exactement la caméra qui dessine la carte. **`centerCamera()`** centre la caméra sur la carte (appelé à la construction).
-* Le constructeur vérifie la texture du sol de chaque case et des éléments déjà posés. **Amélioration à faire** : vérifier aussi les textures de tous les prototypes (`model.getPrototypes()`), sinon un élément sans texture ferait échouer `update()` au moment où il est construit.
-
-* **`moveCamera()`** déplace `camera.position` de `(dx, dy)` multipliés par `camera.zoom` (même vitesse à l'écran quel que soit le zoom), et puis appelle `camera.update()`.
-* **`zoomCamera()`** ajoute `amount` à `camera.zoom`, borné entre `minZoom` et `maxZoom` avec `MathUtils.clamp`, puis `camera.update()`. `minZoom` (0.5f) et `maxZoom` (2f) sont des attributs `private final float` initialisés dans le constructeur.
+* **`getCamera()`** sert au contrôleur pour convertir un clic avec `camera.unproject(...)`, avec exactement la caméra qui dessine la carte. Le constructeur centre la caméra sur la carte.
+* Le constructeur vérifie la texture du sol de chaque case, des éléments déjà posés **et de tous les prototypes** (`model.getPrototypes()`) : une texture manquante est signalée au chargement, et non au moment où l'élément est construit.
+* **`moveCamera(dx, dy)`** déplace la caméra. Le décalage est multiplié par le zoom, pour que la carte défile à la même vitesse à l'écran quel que soit le zoom. Le centre de la caméra reste dans le rectangle qui entoure la carte : le joueur ne peut pas la perdre de vue.
+* **`zoomCamera(amount)`** ajoute `amount` au zoom, borné entre 0,5 (vue rapprochée) et 2 (vue éloignée).
 
 ### `HudView`
 
@@ -475,14 +477,14 @@ public void dispose()
 
 | Méthode | Rôle |
 | :-- | :-- |
-| `HudView(model, textures)` | Les textures servent aux icônes du menu de construction. |
-| `update()` | Relit le solde, l'objectif, la victoire et le nom de la carte, la liste des prototypes et, pour chacun, `canAfford(id)` (bouton grisé si trop cher). |
-| `render(batch)` | Dessine la barre du haut (carte, or, objectif ou « Goal reached! »), le message de refus et un bouton par prototype : icône, identifiant, prix, revenu s'il y en a un. Le bouton de l'élément choisi est encadré. |
+| `HudView(model, textures)` | Crée un `BuildButton` par prototype, avec son icône. Une icône manquante lève une `IllegalStateException`. |
+| `update()` | Relit le solde, l'objectif, la victoire et le nom de la carte et, pour chaque bouton, `canAfford(id)` (bouton grisé si trop cher). |
+| `render(batch)` | Dessine la barre du haut (carte, or, objectif ou « Goal reached! », rappel des commandes), le message de refus et les boutons : icône, identifiant, prix, revenu s'il y en a un. Le bouton de l'élément choisi est encadré. |
 | `getPrototypeIdAt(screenX, screenY)` | Renvoie l'`id` du bouton sous le clic, ou `null`. Prend directement les **coordonnées d'écran de LibGDX** (origine en haut à gauche) : le contrôleur n'a rien à convertir. |
 | `setSelectedElementId(id)` | Mémorise l'élément à encadrer (`null` : aucun). C'est le contrôleur qui garde l'élément choisi : le HUD ne fait que l'afficher. |
 | `showRefusalFor(x, y, id)` | Affiche la raison d'un refus de construction, en **posant les questions au modèle** : `canAfford(id)` est appelée en premier (un `id` inconnu lève donc toujours une exception), puis le message dépend de `isInside(x, y)`, `canAfford(id)` et `canBuildAt(x, y, id)`. Le message disparaît au bout de 3 secondes. |
 | `clearMessage()` | Efface le message de refus. Le contrôleur l'appelle après une construction réussie. |
-| `dispose()` | Libère la police et la texture d'un pixel que le HUD a créées. `HudView` implémente `Disposable`. |
+| `dispose()` | Libère la police et la texture d'un pixel, que le HUD a créées à travers son `HudPainter`. `HudView` implémente `Disposable`. |
 
 Le menu suit `getPrototypes()` : un bâtiment ajouté dans Tiled y apparaît sans toucher au Java.
 
@@ -501,25 +503,20 @@ public int getTileHeight()
 * Convention : la case `(0, 0)` est en haut, centrée sur l'origine du monde. `x` croissant descend vers la droite, `y` croissant descend vers la gauche, comme dans une carte isométrique de Tiled.
 * `gridToWorld` renvoie le coin bas-gauche du rectangle qui entoure le losange de la case. Elle est **surchargée** : la version avec `out` remplit un `Vector2` existant, pour ne pas créer un objet par case à chaque image.
 * `worldToGrid` renvoie la case sous un point du monde (après `camera.unproject`). Elle peut renvoyer une case hors de la carte : c'est `GameModel` qui refuse alors l'action, avec `false`.
-* Classe de calcul pur (`Vector2` et `GridPoint2` sont de simples classes de calcul de LibGDX) : elle se teste en JUnit sans lancer le jeu. **Tests à écrire**, par exemple : `worldToGrid` du centre de chaque case renvoie cette case.
+* Classe de calcul pur (`Vector2` et `GridPoint2` sont de simples classes de calcul de LibGDX) : elle se teste en JUnit sans lancer le jeu (`IsometricProjectionTest`).
 
 ## Contrat 4 : contrôleur (Hugo)
 
-* `GameController` (`controller`) hérite d'`InputAdapter` (LibGDX) et redéfinit `touchDown(screenX, screenY, pointer, button)`, au lieu d'implémenter toutes les méthodes d'`InputProcessor`.
+* `GameController` (`controller`) hérite d'`InputAdapter` (LibGDX) et redéfinit `touchDown(screenX, screenY, pointer, button)` et `scrolled(amountX, amountY)`, au lieu d'implémenter toutes les méthodes d'`InputProcessor`.
 * Il connaît le modèle, le HUD et la vue de la carte (pour sa caméra et sa projection). Il retient l'élément choisi (son `id`, `null` au départ).
 * **Clic gauche** :
   1. si `hud.getPrototypeIdAt(screenX, screenY)` renvoie un `id`, cet élément devient l'élément choisi, puis `hud.setSelectedElementId(id)`. Un clic sur le bouton de l'élément déjà choisi le désélectionne (`null`) ;
   2. sinon, si un élément est choisi : conversion du clic en point du monde avec `mapView.getCamera().unproject(...)`, puis en case avec `projection.worldToGrid(...)`, puis `model.construct(x, y, id)`. En cas de succès, `hud.clearMessage()` ; en cas de refus, `hud.showRefusalFor(x, y, id)` ;
   3. sinon (aucun élément choisi), le clic est ignoré.
 * **Clic droit** : conversion du clic en case de la même façon, puis `model.destroyTopLayer(x, y)`. Un refus (rien à détruire) n'affiche rien.
-* Il n'applique **aucune** règle du jeu : il transmet les actions au modèle, et c'est le HUD qui demande au modèle la raison d'un refus.
-
-* **Fleche du haut** : Deplace la carte vers le haut.
-* **Fleche du bas** : Deplace la carte vers le bas.
-* **Fleche droite** : Deplace la carte vers la droite.
-* **Fleche gauche** : Deplace la carte vers la gauche.
-* **Molette souris vers le bas** : Dezoome la carte.
-* **Molette souris vers le haut** : Zoome la carte.
+* **Flèches** : `update(deltaSeconds)`, appelée à chaque image par `UrbanisGame`, regarde quelles flèches sont enfoncées et appelle `mapView.moveCamera(dx, dy)`. La distance est proportionnelle au temps écoulé : la carte défile tant que la touche est enfoncée, à la même vitesse quelle que soit la fréquence d'affichage.
+* **Molette** : `scrolled` appelle `mapView.zoomCamera(...)`. Vers le bas, on dézoome ; vers le haut, on zoome.
+* Il n'applique **aucune** règle du jeu : il transmet les actions au modèle, et c'est le HUD qui demande au modèle la raison d'un refus. La caméra ne concerne que la vue : le modèle n'en sait rien.
 
 ## Contrat 5 : assemblage dans `UrbanisGame`
 
@@ -531,7 +528,7 @@ public int getTileHeight()
    * crée le `SpriteBatch` et `new IsometricProjection(result.getTileWidth(), result.getTileHeight())` ;
    * crée `new IsometricMapView(model, result.getTextures(), projection)` et `new HudView(model, result.getTextures())`, puis **les inscrit** avec `model.addObserver(mapView)` et `model.addObserver(hud)` ;
    * crée le `GameController` et le donne à LibGDX avec `Gdx.input.setInputProcessor(controller)`.
-2. `render()` : appelle `model.advanceTime(Gdx.graphics.getDeltaTime())`, efface l'écran, puis `mapView.render(batch)` et `hud.render(batch)`, dans cet ordre (le HUD par-dessus la carte).
+2. `render()` : appelle `model.advanceTime(delta)` et `controller.update(delta)` avec `delta = Gdx.graphics.getDeltaTime()`, efface l'écran, puis `mapView.render(batch)` et `hud.render(batch)`, dans cet ordre (le HUD par-dessus la carte).
 3. `resize(width, height)` : appelle `mapView.resize(...)` et `hud.resize(...)`.
 4. `dispose()` : appelle `hud.dispose()`, `batch.dispose()`, puis `result.dispose()` (carte Tiled et textures).
 

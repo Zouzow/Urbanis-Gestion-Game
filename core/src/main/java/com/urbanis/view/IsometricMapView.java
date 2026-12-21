@@ -32,8 +32,9 @@ public final class IsometricMapView implements Observer {
     private final int mapWidth;
     private final int mapHeight;
     private final TextureRegion[][][] cachedLayers;
-    private final float minZoom;
-    private final float maxZoom;
+    // A zoom above 1 shows more of the map, below 1 shows it closer.
+    private final float minZoom = 0.5f;
+    private final float maxZoom = 2f;
 
     /**
      * Creates the map view and populates the initial texture cache from the model.
@@ -61,9 +62,6 @@ public final class IsometricMapView implements Observer {
         checkPrototypeTextures();
         refreshCache();
         centerCamera();
-
-        this.minZoom=0.5f;
-        this.maxZoom=2f;
     }
 
     /**
@@ -200,26 +198,29 @@ public final class IsometricMapView implements Observer {
     }
 
     /**
-     * This method moves `camera.position` by `(dx, dy)` using:
-     * {@code camera.translate(....)}
-     * 
-     * The tuple (dx,dy) is multiplied by `camera.zoom` to have the same speed
-     * on the screen, independently from the current zoom.
+     * Moves the camera by the given offset. The offset is scaled by the current zoom, so the map
+     * moves at the same speed on screen whatever the zoom. The center of the camera stays within
+     * the rectangle around the map, so the player cannot lose sight of it.
      *
-     * @return void
+     * @param dx the horizontal offset, in screen pixels at zoom 1 (positive to the right)
+     * @param dy the vertical offset, in screen pixels at zoom 1 (positive upwards)
      */
     public void moveCamera(float dx, float dy) {
-        camera.translate(dx * camera.zoom, dy * camera.zoom);
+        float halfWidth = projection.getTileWidth() / 2f;
+        float halfHeight = projection.getTileHeight() / 2f;
+        // Rectangle around the whole diamond: tile (0, 0) is at the top, centered on the origin.
+        camera.position.x = MathUtils.clamp(camera.position.x + dx * camera.zoom,
+            -mapHeight * halfWidth, mapWidth * halfWidth);
+        camera.position.y = MathUtils.clamp(camera.position.y + dy * camera.zoom,
+            -(mapWidth + mapHeight - 1) * halfHeight, halfHeight);
         camera.update();
     }
 
     /**
-     * This method adds `amount` to `camera.zoom`.
-     * 
-     * The parameter @param amount is clamped between `minZoom` and `maxZoom`
-     * using {@code MathUtils.clamp(....)}.
+     * Changes the camera zoom by the given amount, kept between {@code minZoom} and {@code maxZoom}.
+     * A larger zoom shows more of the map.
      *
-     * @return void
+     * @param amount the value added to the current zoom (positive to zoom out)
      */
     public void zoomCamera(float amount) {
         camera.zoom = MathUtils.clamp(camera.zoom + amount, minZoom, maxZoom);

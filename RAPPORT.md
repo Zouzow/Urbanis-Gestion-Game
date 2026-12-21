@@ -257,8 +257,13 @@ classDiagram
     }
     class MapLoadResult
 
-    class IsometricMapView
+    class IsometricMapView {
+        +moveCamera(dx, dy)
+        +zoomCamera(amount)
+    }
     class HudView
+    class BuildButton
+    class HudPainter
     class IsometricProjection {
         +gridToWorld(x, y) Vector2
         +gridToWorld(x, y, out) Vector2
@@ -266,6 +271,8 @@ classDiagram
     }
     class GameController {
         +touchDown(screenX, screenY, pointer, button) boolean
+        +scrolled(amountX, amountY) boolean
+        +update(deltaSeconds)
     }
     class UrbanisGame
 
@@ -293,6 +300,9 @@ classDiagram
     IsometricMapView --> GameModel : reads
     HudView --> GameModel : reads
     IsometricMapView --> IsometricProjection
+    HudView *-- BuildButton
+    HudView *-- HudPainter
+    BuildButton --> HudPainter
     GameController --> GameModel : acts on
     GameController --> IsometricMapView
     GameController --> HudView
@@ -337,16 +347,17 @@ Nous n'avons pas ajouté d'autre patron : chacun de ceux-ci répond à un probl�
 
 ### Tests
 
-Le modèle est couvert par 82 tests JUnit (`./gradlew test`), possibles parce qu'il ne dépend pas de LibGDX et que le temps lui est donné en paramètre (`advanceTime`) :
+Le projet compte 88 tests JUnit (`./gradlew test`). Le modèle en a 83, possibles parce qu'il ne dépend pas de LibGDX et que le temps lui est donné en paramètre (`advanceTime`). `IsometricProjection` est aussi testée, car c'est une classe de calcul pur :
 
 | Classe testée | Tests |
 | :-- | :-- |
-| `GameModel` | 41 |
+| `GameModel` | 42 |
 | `PlaceableElement` et ses sous-classes | 17 |
 | `GameSettings` | 13 |
 | `PluggableFactory` | 11 |
+| `IsometricProjection` | 5 |
 
-**[À COMPLÉTER : tests de `Tile`, `GameMap` et `IsometricProjection` quand ils seront ajoutés.]**
+**[À COMPLÉTER : tests de `Tile` et `GameMap` quand ils seront ajoutés.]**
 
 ### Utiliser et étendre la librairie du moteur de jeu
 
