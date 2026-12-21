@@ -43,6 +43,12 @@ Le projet utilise le wrapper Gradle (`./gradlew` sous Linux et macOS, `gradlew.b
 | Choisir un élément à construire | Clic gauche sur son bouton dans le menu (un second clic le désélectionne) |
 | Construire l'élément choisi | Clic gauche sur une tuile |
 | Détruire | Clic droit sur une tuile |
+| Fleche du haut (Up) | Deplace la carte vers le haut |
+| Fleche du bas (Down) | Deplace la carte vers le bas |
+| Fleche droite (Right) | Deplace la carte vers la droite |
+| Fleche gauche (Left) | Deplace la carte vers la gauche |
+| Molette souris vers le bas | Dezoome la carte |
+| Molette souris vers le haut | Zoome la carte |
 
 - Chaque tuile a un sol fixe (couche 0) et deux couches constructibles : une infrastructure (couche 1, par exemple du béton ou un pont) et une construction (couche 2, par exemple une maison ou un champ).
 - Un élément ne se pose que sur le sol et l'infrastructure qu'il demande. On ne construit rien sur une tuile dont la couche 2 est occupée.

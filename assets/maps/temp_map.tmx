@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- TEMPORARY MAP: branch temp-map-do-not-merge, never merge into main. Replaced by the real map made by Enzo. -->
+<map version="1.10" tiledversion="1.12.2" orientation="isometric" renderorder="right-down" width="12" height="12" tilewidth="64" tileheight="32" infinite="0" nextlayerid="2" nextobjectid="1">
+ <properties>
+  <property name="goalBalance" type="int" value="500"/>
+  <property name="incomeInterval" type="float" value="2"/>
+  <property name="mapName" value="Temporary map"/>
+  <property name="startingBalance" type="int" value="100"/>
+ </properties>
+ <tileset firstgid="1" source="../tilesets/temp_tiles.tsx"/>
+ <layer id="1" name="ground" width="12" height="12">
+  <data encoding="csv">
+1,1,1,1,1,1,1,2,1,1,1,1,
+1,1,1,1,1,1,1,2,1,1,1,1,
+1,1,1,1,1,1,1,2,1,1,1,1,
+1,1,1,1,1,1,1,2,1,1,1,1,
+1,1,1,1,1,1,1,2,2,1,1,1,
+1,1,1,1,1,1,1,2,2,1,1,1,
+1,1,1,1,1,1,1,2,2,1,1,1,
+1,1,1,1,1,1,1,2,1,1,1,1,
+1,1,1,1,1,1,1,2,1,1,1,1,
+1,1,1,1,1,1,1,2,1,1,1,1,
+2,2,2,1,1,1,1,2,1,1,1,1,
+2,2,2,1,1,1,1,2,1,1,1,1
+</data>
+ </layer>
+</map>

@@ -5,6 +5,7 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector2;
 import com.urbanis.model.GameModel;
 import com.urbanis.model.entity.PlaceableElement;
@@ -31,6 +32,8 @@ public final class IsometricMapView implements Observer {
     private final int mapWidth;
     private final int mapHeight;
     private final TextureRegion[][][] cachedLayers;
+    private final float minZoom;
+    private final float maxZoom;
 
     /**
      * Creates the map view and populates the initial texture cache from the model.
@@ -57,6 +60,9 @@ public final class IsometricMapView implements Observer {
 
         refreshCache();
         centerCamera();
+
+        this.minZoom=0.5f;
+        this.maxZoom=2f;
     }
 
     /**
@@ -184,5 +190,32 @@ public final class IsometricMapView implements Observer {
             throw new IllegalStateException("Missing texture for id: " + textureId);
         }
         return region;
+    }
+
+    /**
+     * This method moves `camera.position` by `(dx, dy)` using:
+     * {@code camera.translate(....)}
+     * 
+     * The tuple (dx,dy) is multiplied by `camera.zoom` to have the same speed
+     * on the screen, independently from the current zoom.
+     *
+     * @return void
+     */
+    public void moveCamera(float dx, float dy) {
+        camera.translate(dx * camera.zoom, dy * camera.zoom);
+        camera.update();
+    }
+
+    /**
+     * This method adds `amount` to `camera.zoom`.
+     * 
+     * The parameter @param amount is clamped between `minZoom` and `maxZoom`
+     * using {@code MathUtils.clamp(....)}.
+     *
+     * @return void
+     */
+    public void zoomCamera(float amount) {
+        camera.zoom = MathUtils.clamp(camera.zoom + amount, minZoom, maxZoom);
+        camera.update();
     }
 }
