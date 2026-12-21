@@ -1,5 +1,6 @@
 package com.urbanis.controller;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.math.GridPoint2;
@@ -10,10 +11,12 @@ import com.urbanis.view.IsometricMapView;
 import java.util.Objects;
 
 /**
- * Controller of the MVC architecture: turns the player's clicks into actions on the {@link GameModel}.
+ * Controller of the MVC architecture: turns the player's clicks into actions on the {@link GameModel}
+ * and moves the map camera.
  * <p>
  * A left click on a build button selects that element; a left click on the map builds the
  * selected element there. A right click destroys the top layer of the clicked tile.
+ * The arrow keys move the map and the mouse wheel zooms in and out.
  * The controller applies no game rule itself: the model decides whether an action is allowed,
  * and the {@link HudView} asks the model why a construction was refused.
  */
@@ -23,10 +26,10 @@ public final class GameController extends InputAdapter {
     private final HudView hud;
     // Reused for every click because Camera.unproject overwrites the vector it receives.
     private final Vector3 touchPoint;
+    // In screen pixels per second at zoom 1.
+    private final float cameraSpeed = 400f;
+    private final float zoomStep = 0.1f;
     private String selectedElementId;
-
-    private final float cameraStep;
-    private final float zoomStep;
 
     /**
      * Creates a controller acting on the given model and reading clicks through the given views.
@@ -42,9 +45,6 @@ public final class GameController extends InputAdapter {
         this.mapView = Objects.requireNonNull(mapView, "mapView must not be null");
         this.hud = Objects.requireNonNull(hud, "hud must not be null");
         this.touchPoint = new Vector3();
-
-        this.cameraStep=32f;
-        this.zoomStep=0.1f;
     }
 
     /**
@@ -109,51 +109,45 @@ public final class GameController extends InputAdapter {
     }
 
     /**
-     * This method overrides keyDown(....).
-     * 
-     * It checks the parameter @param keycode to know which key has been pressed.
-     * 
-     * Only arrows keys LEFT, RIGHT, UP and DOWN have an effect and return true,
-     * all others key have no effects and return false.
-     * 
-     * LEFT, RIGHT, UP and DOWN, increase/decrease by 'cameraStep' the (dx,dy) tuple
-     * that is passed to {@code moveCamera(....)}.
-     * 
-     * @return boolean
+     * Moves the map camera while arrow keys are held down. Called once per frame by
+     * {@code UrbanisGame}; the distance depends on the elapsed time, so the camera moves at
+     * the same speed whatever the frame rate.
+     *
+     * @param deltaSeconds the time elapsed since the previous frame, in seconds
      */
-    @Override
-    public boolean keyDown(int keycode) {
-        switch (keycode) {
-            case Input.Keys.LEFT:
-                mapView.moveCamera(-1.0f*cameraStep,0f);
-                return true;
-            case Input.Keys.RIGHT:
-                mapView.moveCamera(1.0f*cameraStep,0f);
-                return true;
-            case Input.Keys.UP:
-                mapView.moveCamera(0f,1.0f*cameraStep);
-                return true;
-            case Input.Keys.DOWN:
-                mapView.moveCamera(0f,-1.0f*cameraStep);
-                return true;
-            default:
-                return false;
+    public void update(float deltaSeconds) {
+        float distance = cameraSpeed * deltaSeconds;
+        float dx = 0f;
+        float dy = 0f;
+        if (Gdx.input.isKeyPressed(Input.Keys.LEFT)) {
+            dx -= distance;
+        }
+        if (Gdx.input.isKeyPressed(Input.Keys.RIGHT)) {
+            dx += distance;
+        }
+        if (Gdx.input.isKeyPressed(Input.Keys.UP)) {
+            dy += distance;
+        }
+        if (Gdx.input.isKeyPressed(Input.Keys.DOWN)) {
+            dy -= distance;
+        }
+        if (dx != 0f || dy != 0f) {
+            mapView.moveCamera(dx, dy);
         }
     }
 
     /**
-     * This method overrides scrolled(....).
-     * 
-     * It checks the parameters @param amountX, @param amountY to detect zooming
-     * and dezooming with the mouse roller.
-     * 
-     * Down-rolling will dezoom and Up-rolling will zoom.
-     * @param amountY is passed to {@code zoomCamera(....)}.
-     * 
-     * @return boolean
+     * Zooms the map in or out with the mouse wheel: scrolling down zooms out, scrolling up zooms in.
+     *
+     * @param amountX the horizontal scroll amount, ignored
+     * @param amountY the vertical scroll amount, positive when scrolling down
+     * @return {@code true} if the wheel was scrolled vertically, {@code false} otherwise
      */
     @Override
     public boolean scrolled(float amountX, float amountY) {
+        if (amountY == 0f) {
+            return false;
+        }
         mapView.zoomCamera(amountY * zoomStep);
         return true;
     }
