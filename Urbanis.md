@@ -442,6 +442,8 @@ public void resize(int viewportWidth, int viewportHeight)
 private void centerCamera()
 public OrthographicCamera getCamera()
 public IsometricProjection getProjection()
+public void moveCamera(float dx, float dy)
+public void zoomCamera(float amount)
 ```
 
 * **`update()`** remplit un tableau `TextureRegion[couche][x][y]` : la texture du sol (clé `getGround(x, y)`), puis celle de chaque couche occupée (clé `getElement(x, y, couche).getId()`), ou `null` si la couche est vide. Les recherches dans la `Map` de textures ne se font qu'au changement du modèle.
@@ -453,6 +455,9 @@ public IsometricProjection getProjection()
   La règle que doivent suivre les images (taille, position de la base) est **à fixer** et à écrire dans `GUIDE_TILED.md`.
 * **`getCamera()`** sert au contrôleur pour convertir un clic avec `camera.unproject(...)`, avec exactement la caméra qui dessine la carte. **`centerCamera()`** centre la caméra sur la carte (appelé à la construction).
 * Le constructeur vérifie la texture du sol de chaque case et des éléments déjà posés. **Amélioration à faire** : vérifier aussi les textures de tous les prototypes (`model.getPrototypes()`), sinon un élément sans texture ferait échouer `update()` au moment où il est construit.
+
+* **`moveCamera()`** déplace `camera.position` de `(dx, dy)` multipliés par `camera.zoom` (même vitesse à l'écran quel que soit le zoom), et puis appelle `camera.update()`.
+* **`zoomCamera()`** ajoute `amount` à `camera.zoom`, borné entre `minZoom` et `maxZoom` avec `MathUtils.clamp`, puis `camera.update()`. `minZoom` (0.5f) et `maxZoom` (2f) sont des attributs `private final float` initialisés dans le constructeur.
 
 ### `HudView`
 
@@ -508,6 +513,13 @@ public int getTileHeight()
   3. sinon (aucun élément choisi), le clic est ignoré.
 * **Clic droit** : conversion du clic en case de la même façon, puis `model.destroyTopLayer(x, y)`. Un refus (rien à détruire) n'affiche rien.
 * Il n'applique **aucune** règle du jeu : il transmet les actions au modèle, et c'est le HUD qui demande au modèle la raison d'un refus.
+
+* **Fleche du haut** : Deplace la carte vers le haut.
+* **Fleche du bas** : Deplace la carte vers le bas.
+* **Fleche droite** : Deplace la carte vers la droite.
+* **Fleche gauche** : Deplace la carte vers la gauche.
+* **Molette souris vers le bas** : Dezoome la carte.
+* **Molette souris vers le haut** : Zoome la carte.
 
 ## Contrat 5 : assemblage dans `UrbanisGame`
 
