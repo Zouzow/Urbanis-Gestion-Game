@@ -25,6 +25,9 @@ public final class GameController extends InputAdapter {
     private final Vector3 touchPoint;
     private String selectedElementId;
 
+    private final float cameraStep;
+    private final float zoomStep;
+
     /**
      * Creates a controller acting on the given model and reading clicks through the given views.
      * No element is selected at first.
@@ -39,6 +42,9 @@ public final class GameController extends InputAdapter {
         this.mapView = Objects.requireNonNull(mapView, "mapView must not be null");
         this.hud = Objects.requireNonNull(hud, "hud must not be null");
         this.touchPoint = new Vector3();
+
+        this.cameraStep=32f;
+        this.zoomStep=0.1f;
     }
 
     /**
@@ -100,5 +106,55 @@ public final class GameController extends InputAdapter {
         touchPoint.set(screenX, screenY, 0f);
         mapView.getCamera().unproject(touchPoint);
         return mapView.getProjection().worldToGrid(touchPoint.x, touchPoint.y);
+    }
+
+    /**
+     * This method overrides keyDown(....).
+     * 
+     * It checks the parameter @param keycode to know which key has been pressed.
+     * 
+     * Only arrows keys LEFT, RIGHT, UP and DOWN have an effect and return true,
+     * all others key have no effects and return false.
+     * 
+     * LEFT, RIGHT, UP and DOWN, increase/decrease by 'cameraStep' the (dx,dy) tuple
+     * that is passed to {@code moveCamera(....)}.
+     * 
+     * @return boolean
+     */
+    @Override
+    public boolean keyDown(int keycode) {
+        switch (keycode) {
+            case Input.Keys.LEFT:
+                mapView.moveCamera(-1.0f*cameraStep,0f);
+                return true;
+            case Input.Keys.RIGHT:
+                mapView.moveCamera(1.0f*cameraStep,0f);
+                return true;
+            case Input.Keys.UP:
+                mapView.moveCamera(0f,1.0f*cameraStep);
+                return true;
+            case Input.Keys.DOWN:
+                mapView.moveCamera(0f,-1.0f*cameraStep);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /**
+     * This method overrides scrolled(....).
+     * 
+     * It checks the parameters @param amountX, @param amountY to detect zooming
+     * and dezooming with the mouse roller.
+     * 
+     * Down-rolling will dezoom and Up-rolling will zoom.
+     * @param amountY is passed to {@code zoomCamera(....)}.
+     * 
+     * @return boolean
+     */
+    @Override
+    public boolean scrolled(float amountX, float amountY) {
+        mapView.zoomCamera(amountY * zoomStep);
+        return true;
     }
 }
