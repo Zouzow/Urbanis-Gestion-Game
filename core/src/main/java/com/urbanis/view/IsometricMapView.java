@@ -42,7 +42,7 @@ public final class IsometricMapView implements Observer {
      * @param textures   texture lookup keyed by ground id and element id
      * @param projection shared isometric grid-to-world converter
      * @throws NullPointerException  if any argument is {@code null}
-     * @throws IllegalStateException if a ground or element id has no matching texture
+     * @throws IllegalStateException if a ground, placed element, or prototype id has no matching texture
      */
     public IsometricMapView(GameModel model,
                             Map<String, TextureRegion> textures,
@@ -58,6 +58,7 @@ public final class IsometricMapView implements Observer {
         this.mapHeight = model.getMapHeight();
         this.cachedLayers = new TextureRegion[totalLayers][mapWidth][mapHeight];
 
+        checkPrototypeTextures();
         refreshCache();
         centerCamera();
 
@@ -119,7 +120,7 @@ public final class IsometricMapView implements Observer {
     /**
      * Centers the camera on the middle of the logical isometric diamond grid.
      */
-    public void centerCamera() {
+    private void centerCamera() {
         if (mapWidth == 0 || mapHeight == 0) {
             return;
         }
@@ -181,6 +182,12 @@ public final class IsometricMapView implements Observer {
                     batch.draw(region, tilePos.x, drawY);
                 }
             }
+        }
+    }
+
+    private void checkPrototypeTextures() {
+        for (PlaceableElement prototype : model.getPrototypes()) {
+            getRequiredRegion(prototype.getId());
         }
     }
 

@@ -439,7 +439,7 @@ public IsometricMapView(GameModel model, Map<String, TextureRegion> textures, Is
 public void update()
 public void render(SpriteBatch batch)
 public void resize(int viewportWidth, int viewportHeight)
-public void centerCamera()
+private void centerCamera()
 public OrthographicCamera getCamera()
 public IsometricProjection getProjection()
 public void moveCamera(float dx, float dy)
