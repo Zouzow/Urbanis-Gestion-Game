@@ -347,11 +347,11 @@ Nous n'avons pas ajouté d'autre patron : chacun de ceux-ci répond à un probl�
 
 ### Tests
 
-Le projet compte 87 tests JUnit (`./gradlew test`). Le modèle en a 82, possibles parce qu'il ne dépend pas de LibGDX et que le temps lui est donné en paramètre (`advanceTime`). `IsometricProjection` est aussi testée, car c'est une classe de calcul pur :
+Le projet compte 88 tests JUnit (`./gradlew test`). Le modèle en a 83, possibles parce qu'il ne dépend pas de LibGDX et que le temps lui est donné en paramètre (`advanceTime`). `IsometricProjection` est aussi testée, car c'est une classe de calcul pur :
 
 | Classe testée | Tests |
 | :-- | :-- |
-| `GameModel` | 41 |
+| `GameModel` | 42 |
 | `PlaceableElement` et ses sous-classes | 17 |
 | `GameSettings` | 13 |
 | `PluggableFactory` | 11 |
