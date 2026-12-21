@@ -3,10 +3,6 @@ package com.urbanis.view;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.OrthographicCamera;
-import com.badlogic.gdx.graphics.Pixmap;
-import com.badlogic.gdx.graphics.Texture;
-import com.badlogic.gdx.graphics.g2d.BitmapFont;
-import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.utils.Disposable;
@@ -30,9 +26,7 @@ import java.util.Objects;
 public final class HudView implements Observer, Disposable {
     private final GameModel model;
     private final OrthographicCamera camera;
-    private final BitmapFont font;
-    private final Texture whitePixel;
-    private final GlyphLayout layout;
+    private final HudPainter painter;
     private final List<BuildButton> buttons;
 
     private final float padding = 8f;
@@ -77,15 +71,7 @@ public final class HudView implements Observer, Disposable {
         this.camera = new OrthographicCamera();
         this.camera.setToOrtho(false, viewportWidth, viewportHeight);
 
-        this.font = new BitmapFont();
-        this.layout = new GlyphLayout();
-
-        Pixmap pixmap = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
-        pixmap.setColor(Color.WHITE);
-        pixmap.fill();
-        this.whitePixel = new Texture(pixmap);
-        pixmap.dispose();
-
+        this.painter = new HudPainter();
         this.buttons = new ArrayList<>();
         createButtons(textures);
         layoutButtons();
@@ -127,7 +113,6 @@ public final class HudView implements Observer, Disposable {
             }
         } finally {
             batch.setColor(Color.WHITE);
-            font.setColor(Color.WHITE);
             batch.end();
         }
     }
@@ -209,24 +194,20 @@ public final class HudView implements Observer, Disposable {
     }
 
     /**
-     * Releases the font and 1x1 pixel texture owned by this HUD.
+     * Releases the font and the texture used to draw the HUD.
      */
     @Override
     public void dispose() {
-        font.dispose();
-        whitePixel.dispose();
+        painter.dispose();
     }
 
     private void createButtons(Map<String, TextureRegion> textures) {
         for (PlaceableElement element : model.getPrototypes()) {
-            buttons.add(new BuildButton(
-                element,
-                textures.get(element.getId()),
-                whitePixel,
-                font,
-                layout,
-                panelColor,
-                disabledBgColor));
+            TextureRegion icon = textures.get(element.getId());
+            if (icon == null) {
+                throw new IllegalStateException("Missing texture for id: " + element.getId());
+            }
+            buttons.add(new BuildButton(element, icon, painter, panelColor, disabledBgColor));
         }
     }
 
@@ -261,29 +242,25 @@ public final class HudView implements Observer, Disposable {
 
     private void renderTopBar(SpriteBatch batch) {
         float barY = viewportHeight - topBarHeight;
-        drawRect(batch, 0f, barY, viewportWidth, topBarHeight, panelColor);
-        drawRect(batch, 0f, barY, viewportWidth, borderThickness, Color.GRAY);
+        painter.drawRect(batch, 0f, barY, viewportWidth, topBarHeight, panelColor);
+        painter.drawRect(batch, 0f, barY, viewportWidth, borderThickness, Color.GRAY);
 
-        font.setColor(Color.WHITE);
         String title = (cachedMapName == null || cachedMapName.isEmpty()) ? "Urbanis" : cachedMapName;
         String goldText = cachedGoalBalance > 0
             ? "Gold: " + cachedBalance + " / " + cachedGoalBalance
             : "Gold: " + cachedBalance;
         String leftText = title + "   |   " + goldText;
-        layout.setText(font, leftText);
-        float leftWidth = layout.width;
-        float textY = barY + (topBarHeight + layout.height) / 2f;
-        font.draw(batch, leftText, topBarPadding, textY);
+        float leftWidth = painter.getTextWidth(leftText);
+        float textY = barY + (topBarHeight + painter.getTextHeight(leftText)) / 2f;
+        painter.drawText(batch, leftText, topBarPadding, textY, Color.WHITE);
 
         String rightText = cachedGoalReached
             ? "Goal reached!"
-            : "Left click: build  |  Right click: destroy";
+            : "Left click: build  |  Right click: destroy  |  Arrows: move  |  Wheel: zoom";
         Color rightColor = cachedGoalReached ? Color.GREEN : Color.LIGHT_GRAY;
-        layout.setText(font, rightText);
-        if (leftWidth + layout.width + 2f * topBarPadding + padding < viewportWidth) {
-            font.setColor(rightColor);
-            font.draw(batch, rightText, viewportWidth - layout.width - topBarPadding, textY);
-            font.setColor(Color.WHITE);
+        float rightWidth = painter.getTextWidth(rightText);
+        if (leftWidth + rightWidth + 2f * topBarPadding + padding < viewportWidth) {
+            painter.drawText(batch, rightText, viewportWidth - rightWidth - topBarPadding, textY, rightColor);
         }
     }
 
@@ -291,50 +268,16 @@ public final class HudView implements Observer, Disposable {
         if (statusMessage == null) {
             return;
         }
-        layout.setText(font, statusMessage);
-        float boxWidth = Math.max(0f,
-            Math.min(viewportWidth - 2f * padding, layout.width + 2f * alertHorizontalPadding));
+        float boxWidth = Math.max(0f, Math.min(viewportWidth - 2f * padding,
+            painter.getTextWidth(statusMessage) + 2f * alertHorizontalPadding));
         float boxX = (viewportWidth - boxWidth) / 2f;
         float boxY = viewportHeight - topBarHeight - padding - alertHeight;
 
-        drawRect(batch, boxX, boxY, boxWidth, alertHeight, alertBgColor);
-        drawBorder(batch, boxX, boxY, boxWidth, alertHeight, borderThickness, Color.RED);
+        painter.drawRect(batch, boxX, boxY, boxWidth, alertHeight, alertBgColor);
+        painter.drawBorder(batch, boxX, boxY, boxWidth, alertHeight, borderThickness, Color.RED);
 
-        font.setColor(Color.WHITE);
-        String fitted = fitText(statusMessage, boxWidth - 2f * padding);
-        layout.setText(font, fitted);
-        font.draw(batch, fitted, boxX + (boxWidth - layout.width) / 2f,
-            boxY + (alertHeight + layout.height) / 2f);
-    }
-
-    private void drawRect(SpriteBatch batch, float x, float y, float width, float height, Color color) {
-        batch.setColor(color);
-        batch.draw(whitePixel, x, y, width, height);
-    }
-
-    private void drawBorder(SpriteBatch batch, float x, float y, float width, float height,
-                            float thickness, Color color) {
-        drawRect(batch, x, y + height - thickness, width, thickness, color);
-        drawRect(batch, x, y, width, thickness, color);
-        drawRect(batch, x, y, thickness, height, color);
-        drawRect(batch, x + width - thickness, y, thickness, height, color);
-    }
-
-    private String fitText(String text, float maxWidth) {
-        layout.setText(font, text);
-        if (layout.width <= maxWidth) {
-            return text;
-        }
-        String ellipsis = "...";
-        int end = text.length() - 1;
-        while (end > 0) {
-            String candidate = text.substring(0, end) + ellipsis;
-            layout.setText(font, candidate);
-            if (layout.width <= maxWidth) {
-                return candidate;
-            }
-            end--;
-        }
-        return ellipsis;
+        String fitted = painter.fitText(statusMessage, boxWidth - 2f * padding);
+        painter.drawCenteredText(batch, fitted, boxX, boxWidth,
+            boxY + (alertHeight + painter.getTextHeight(fitted)) / 2f, Color.WHITE);
     }
 }
