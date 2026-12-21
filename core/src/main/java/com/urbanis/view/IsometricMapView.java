@@ -114,7 +114,7 @@ public final class IsometricMapView implements Observer {
     /**
      * Centers the camera on the middle of the logical isometric diamond grid.
      */
-    public void centerCamera() {
+    private void centerCamera() {
         if (mapWidth == 0 || mapHeight == 0) {
             return;
         }
