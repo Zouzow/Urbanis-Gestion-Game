@@ -5,6 +5,7 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector2;
 import com.urbanis.model.GameModel;
 import com.urbanis.model.entity.PlaceableElement;
@@ -31,6 +32,9 @@ public final class IsometricMapView implements Observer {
     private final int mapWidth;
     private final int mapHeight;
     private final TextureRegion[][][] cachedLayers;
+    // A zoom above 1 shows more of the map, below 1 shows it closer.
+    private final float minZoom = 0.5f;
+    private final float maxZoom = 2f;
 
     /**
      * Creates the map view and populates the initial texture cache from the model.
@@ -39,7 +43,7 @@ public final class IsometricMapView implements Observer {
      * @param textures   texture lookup keyed by ground id and element id
      * @param projection shared isometric grid-to-world converter
      * @throws NullPointerException  if any argument is {@code null}
-     * @throws IllegalStateException if a ground or element id has no matching texture
+     * @throws IllegalStateException if a ground, placed element, or prototype id has no matching texture
      */
     public IsometricMapView(GameModel model,
                             Map<String, TextureRegion> textures,
@@ -55,6 +59,7 @@ public final class IsometricMapView implements Observer {
         this.mapHeight = model.getMapHeight();
         this.cachedLayers = new TextureRegion[totalLayers][mapWidth][mapHeight];
 
+        checkPrototypeTextures();
         refreshCache();
         centerCamera();
     }
@@ -113,7 +118,7 @@ public final class IsometricMapView implements Observer {
     /**
      * Centers the camera on the middle of the logical isometric diamond grid.
      */
-    public void centerCamera() {
+    private void centerCamera() {
         if (mapWidth == 0 || mapHeight == 0) {
             return;
         }
@@ -178,11 +183,47 @@ public final class IsometricMapView implements Observer {
         }
     }
 
+    private void checkPrototypeTextures() {
+        for (PlaceableElement prototype : model.getPrototypes()) {
+            getRequiredRegion(prototype.getId());
+        }
+    }
+
     private TextureRegion getRequiredRegion(String textureId) {
         TextureRegion region = textures.get(textureId);
         if (region == null) {
             throw new IllegalStateException("Missing texture for id: " + textureId);
         }
         return region;
+    }
+
+    /**
+     * Moves the camera by the given offset. The offset is scaled by the current zoom, so the map
+     * moves at the same speed on screen whatever the zoom. The center of the camera stays within
+     * the rectangle around the map, so the player cannot lose sight of it.
+     *
+     * @param dx the horizontal offset, in screen pixels at zoom 1 (positive to the right)
+     * @param dy the vertical offset, in screen pixels at zoom 1 (positive upwards)
+     */
+    public void moveCamera(float dx, float dy) {
+        float halfWidth = projection.getTileWidth() / 2f;
+        float halfHeight = projection.getTileHeight() / 2f;
+        // Rectangle around the whole diamond: tile (0, 0) is at the top, centered on the origin.
+        camera.position.x = MathUtils.clamp(camera.position.x + dx * camera.zoom,
+            -mapHeight * halfWidth, mapWidth * halfWidth);
+        camera.position.y = MathUtils.clamp(camera.position.y + dy * camera.zoom,
+            -(mapWidth + mapHeight - 1) * halfHeight, halfHeight);
+        camera.update();
+    }
+
+    /**
+     * Changes the camera zoom by the given amount, kept between {@code minZoom} and {@code maxZoom}.
+     * A larger zoom shows more of the map.
+     *
+     * @param amount the value added to the current zoom (positive to zoom out)
+     */
+    public void zoomCamera(float amount) {
+        camera.zoom = MathUtils.clamp(camera.zoom + amount, minZoom, maxZoom);
+        camera.update();
     }
 }
