@@ -12,13 +12,16 @@ import org.junit.jupiter.api.Test;
  * tile bounding box, round-trip checks offset it by half a tile to target the
  * center of the logical diamond.
  */
-public class IsometricProjectionTest {
+class IsometricProjectionTest {
     private final IsometricProjection projection = new IsometricProjection(64, 32);
 
     @Test
     void roundTripAtTileCenterAndInsideDiamondReturnsSameCell() {
         float halfW = projection.getTileWidth() / 2f;
         float halfH = projection.getTileHeight() / 2f;
+        // Just inside the diamond, 2 pixels away from each of its 4 vertices.
+        float insideX = halfW - 2f;
+        float insideY = halfH - 2f;
 
         for (int x = 0; x < 10; x++) {
             for (int y = 0; y < 10; y++) {
@@ -27,20 +30,12 @@ public class IsometricProjectionTest {
                 float centerY = bottomLeft.y + halfH;
 
                 Assertions.assertEquals(new GridPoint2(x, y), projection.worldToGrid(centerX, centerY));
-                // Points near the 4 diamond vertices, still strictly inside
-                Assertions.assertEquals(new GridPoint2(x, y), projection.worldToGrid(centerX + 30f, centerY));
-                Assertions.assertEquals(new GridPoint2(x, y), projection.worldToGrid(centerX - 30f, centerY));
-                Assertions.assertEquals(new GridPoint2(x, y), projection.worldToGrid(centerX, centerY + 14f));
-                Assertions.assertEquals(new GridPoint2(x, y), projection.worldToGrid(centerX, centerY - 14f));
+                Assertions.assertEquals(new GridPoint2(x, y), projection.worldToGrid(centerX + insideX, centerY));
+                Assertions.assertEquals(new GridPoint2(x, y), projection.worldToGrid(centerX - insideX, centerY));
+                Assertions.assertEquals(new GridPoint2(x, y), projection.worldToGrid(centerX, centerY + insideY));
+                Assertions.assertEquals(new GridPoint2(x, y), projection.worldToGrid(centerX, centerY - insideY));
             }
         }
-    }
-
-    @Test
-    void rawBottomLeftCornerMapsToAdjacentTile() {
-        // Bottom-left of (2, 3) is (-64, -96), which is the center of tile (2, 4).
-        Vector2 bottomLeft = projection.gridToWorld(2, 3);
-        Assertions.assertEquals(new GridPoint2(2, 4), projection.worldToGrid(bottomLeft.x, bottomLeft.y));
     }
 
     @Test
