@@ -4,7 +4,9 @@
  <tile id="0">
   <properties>
    <property name="id" value="BRIDGE"/>
+   <property name="income" type="int" value="0"/>
    <property name="layer" type="int" value="1"/>
+   <property name="price" type="int" value="35"/>
    <property name="requiredGround" value="WATER"/>
    <property name="requiredInfra" value="EMPTY"/>
   </properties>
@@ -13,7 +15,9 @@
  <tile id="1">
   <properties>
    <property name="id" value="CONCRETE"/>
+   <property name="income" type="int" value="0"/>
    <property name="layer" type="int" value="1"/>
+   <property name="price" type="int" value="20"/>
    <property name="requiredGround" value="LAND"/>
    <property name="requiredInfra" value="EMPTY"/>
   </properties>
@@ -22,7 +26,9 @@
  <tile id="2">
   <properties>
    <property name="id" value="DOCK_CRANE"/>
+   <property name="income" type="int" value="45"/>
    <property name="layer" type="int" value="2"/>
+   <property name="price" type="int" value="220"/>
    <property name="requiredGround" value="WATER"/>
    <property name="requiredInfra" value="BRIDGE"/>
   </properties>
@@ -31,7 +37,9 @@
  <tile id="3">
   <properties>
    <property name="id" value="FARM"/>
+   <property name="income" type="int" value="10"/>
    <property name="layer" type="int" value="2"/>
+   <property name="price" type="int" value="50"/>
    <property name="requiredGround" value="LAND"/>
    <property name="requiredInfra" value="EMPTY"/>
   </properties>
@@ -40,7 +48,9 @@
  <tile id="4">
   <properties>
    <property name="id" value="FOUNTAIN"/>
+   <property name="income" type="int" value="0"/>
    <property name="layer" type="int" value="2"/>
+   <property name="price" type="int" value="80"/>
    <property name="requiredGround" value="LAND"/>
    <property name="requiredInfra" value="CONCRETE"/>
   </properties>
@@ -49,7 +59,9 @@
  <tile id="5">
   <properties>
    <property name="id" value="HOUSE"/>
+   <property name="income" type="int" value="20"/>
    <property name="layer" type="int" value="2"/>
+   <property name="price" type="int" value="100"/>
    <property name="requiredGround" value="LAND"/>
    <property name="requiredInfra" value="CONCRETE"/>
   </properties>
@@ -65,7 +77,9 @@
  <tile id="7">
   <properties>
    <property name="id" value="LIGHTHOUSE"/>
+   <property name="income" type="int" value="90"/>
    <property name="layer" type="int" value="2"/>
+   <property name="price" type="int" value="400"/>
    <property name="requiredGround" value="WATER"/>
    <property name="requiredInfra" value="BRIDGE"/>
   </properties>
@@ -74,7 +88,9 @@
  <tile id="8">
   <properties>
    <property name="id" value="PARK"/>
+   <property name="income" type="int" value="0"/>
    <property name="layer" type="int" value="2"/>
+   <property name="price" type="int" value="40"/>
    <property name="requiredGround" value="LAND"/>
    <property name="requiredInfra" value="CONCRETE"/>
   </properties>
@@ -83,7 +99,9 @@
  <tile id="9">
   <properties>
    <property name="id" value="PIER_BOOTH"/>
+   <property name="income" type="int" value="25"/>
    <property name="layer" type="int" value="2"/>
+   <property name="price" type="int" value="120"/>
    <property name="requiredGround" value="WATER"/>
    <property name="requiredInfra" value="BRIDGE"/>
   </properties>
@@ -92,7 +110,9 @@
  <tile id="10">
   <properties>
    <property name="id" value="SKYSCRAPER"/>
+   <property name="income" type="int" value="80"/>
    <property name="layer" type="int" value="2"/>
+   <property name="price" type="int" value="350"/>
    <property name="requiredGround" value="LAND"/>
    <property name="requiredInfra" value="CONCRETE"/>
   </properties>
@@ -101,7 +121,9 @@
  <tile id="11">
   <properties>
    <property name="id" value="STATUE"/>
+   <property name="income" type="int" value="0"/>
    <property name="layer" type="int" value="2"/>
+   <property name="price" type="int" value="150"/>
    <property name="requiredGround" value="LAND"/>
    <property name="requiredInfra" value="CONCRETE"/>
   </properties>
@@ -110,7 +132,9 @@
  <tile id="12">
   <properties>
    <property name="id" value="TREE"/>
+   <property name="income" type="int" value="0"/>
    <property name="layer" type="int" value="2"/>
+   <property name="price" type="int" value="10"/>
    <property name="requiredGround" value="LAND"/>
    <property name="requiredInfra" value="EMPTY"/>
   </properties>
