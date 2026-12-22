@@ -46,14 +46,14 @@ public final class TiledMapLoader {
     }
 
     /**
-     * Charge uniquement le calque de sol (compatibilité avec les tests existants).
+     * Loads only the ground layer (compatibility with existing tests).
      */
     public MapLoadResult load(String filePath, String groundLayerName) {
         return load(filePath, groundLayerName, null, null);
     }
 
     /**
-     * Charge une carte .tmx avec son sol et, s'ils sont présents, ses calques 1 et 2.
+     * Loads a .tmx map with its ground layer and, if present, its optional layers 1 and 2.
      */
     public MapLoadResult load(
         String filePath,
@@ -75,7 +75,7 @@ public final class TiledMapLoader {
             GameMap gameMap = buildGameMap(groundLayer, groundLayerName, availableGrounds);
             validatePrototypeRequirements(factory, availableGrounds, availableInfras);
 
-            // Ordre obligatoire : couche 1 avant couche 2 pour valider les prérequis (canPlace)
+            // Required order: layer 1 before layer 2 to validate placement prerequisites (canPlace).
             populateLayer(tiledMap, gameMap, factory, infraLayerName, 1);
             populateLayer(tiledMap, gameMap, factory, constructionLayerName, 2);
 
@@ -91,7 +91,7 @@ public final class TiledMapLoader {
     }
 
     /**
-     * Remplit une couche optionnelle (1 ou 2) de la GameMap à partir d'un calque Tiled.
+     * Populates an optional layer (1 or 2) of the GameMap from a Tiled layer.
      */
     private void populateLayer(
         TiledMap tiledMap,
@@ -124,24 +124,24 @@ public final class TiledMapLoader {
                 String id = resolveId(props);
                 if (id == null) {
                     throw new IllegalArgumentException(
-                        "Case (" + x + ", " + y + ") du calque '" + layerName
-                            + "' : tuile sans propriété 'id'.");
+                        "Cell (" + x + ", " + y + ") of layer '" + layerName
+                            + "': tile is missing the 'id' property.");
                 }
 
-                int tileLayer = readInt(props, "layer", "la case (" + x + ", " + y + ") du calque '" + layerName + "'");
+                int tileLayer = readInt(props, "layer", "cell (" + x + ", " + y + ") of layer '" + layerName + "'");
                 if (tileLayer != expectedLayer) {
                     throw new IllegalArgumentException(
-                        "Case (" + x + ", " + y + ") du calque '" + layerName
-                            + "' : '" + id + "' appartient à la couche " + tileLayer
-                            + " (attendu : couche " + expectedLayer + ").");
+                        "Cell (" + x + ", " + y + ") of layer '" + layerName
+                            + "': '" + id + "' belongs to layer " + tileLayer
+                            + " (expected layer " + expectedLayer + ").");
                 }
 
                 PlaceableElement element = factory.build(id);
                 Tile tile = gameMap.getTile(x, y);
                 if (!tile.canPlace(element)) {
                     throw new IllegalArgumentException(
-                        "Case (" + x + ", " + y + ") du calque '" + layerName
-                            + "' : impossible de placer '" + id + "' ici (prérequis non respectés).");
+                        "Cell (" + x + ", " + y + ") of layer '" + layerName
+                            + "': cannot place '" + id + "' here (prerequisites not met).");
                 }
                 tile.place(element);
             }
@@ -157,13 +157,12 @@ public final class TiledMapLoader {
         return null;
     }
 
-
     private GameSettings parseGameSettings(MapProperties mapProps) {
         return new GameSettings(
             requireMapString(mapProps, "mapName"),
-            readInt(mapProps, "startingBalance", "propriété de carte"),
-            readFloat(mapProps, "incomeInterval", "propriété de carte"),
-            readInt(mapProps, "goalBalance", "propriété de carte")
+            readInt(mapProps, "startingBalance", "map properties"),
+            readFloat(mapProps, "incomeInterval", "map properties"),
+            readInt(mapProps, "goalBalance", "map properties")
         );
     }
 
@@ -216,14 +215,14 @@ public final class TiledMapLoader {
             }
             if (id == null) {
                 throw new IllegalArgumentException(
-                    "La tuile " + tile.getId() + " possède la propriété 'layer' mais il manque 'id'.");
+                    "Tile " + tile.getId() + " defines the 'layer' property but is missing 'id'.");
             }
             if (!hasLayer) {
                 throw new IllegalArgumentException(
-                    "La tuile " + tile.getId() + " ('" + id + "') doit définir la propriété 'layer'.");
+                    "Tile " + tile.getId() + " ('" + id + "') must define the 'layer' property.");
             }
 
-            int layer = readInt(props, "layer", "la tuile " + tile.getId() + " (" + id + ")");
+            int layer = readInt(props, "layer", "tile " + tile.getId() + " (" + id + ")");
 
             TextureRegion region = tile.getTextureRegion();
             if (region != null) {
@@ -249,7 +248,7 @@ public final class TiledMapLoader {
         int tileId,
         MapProperties props
     ) {
-        String context = "la tuile " + tileId + " (" + id + ")";
+        String context = "tile " + tileId + " (" + id + ")";
         int price = readInt(props, "price", context);
         String requiredGround = requireNonBlank(
             props.get("requiredGround", String.class), id, "requiredGround", tileId);
@@ -271,7 +270,7 @@ public final class TiledMapLoader {
         }
 
         throw new IllegalArgumentException(
-            "Couche cible invalide (" + layer + ") sur " + context + ".");
+            "Invalid target layer (" + layer + ") on " + context + ".");
     }
 
     private GameMap buildGameMap(
@@ -289,18 +288,18 @@ public final class TiledMapLoader {
                 TiledMapTileLayer.Cell cell = layer.getCell(x, tiledY);
                 if (cell == null || cell.getTile() == null) {
                     throw new IllegalArgumentException(
-                        "La case (" + x + ", " + y + ") du calque '" + groundLayerName + "' est vide.");
+                        "Cell (" + x + ", " + y + ") of layer '" + groundLayerName + "' is empty.");
                 }
                 String ground = resolveId(cell.getTile().getProperties());
                 if (ground == null) {
                     throw new IllegalArgumentException(
-                        "La case (" + x + ", " + y + ") du calque '" + groundLayerName
-                            + "' contient une tuile sans propriété 'id'.");
+                        "Cell (" + x + ", " + y + ") of layer '" + groundLayerName
+                            + "' contains a tile without an 'id' property.");
                 }
                 if (!availableGrounds.contains(ground)) {
                     throw new IllegalArgumentException(
-                        "Case (" + x + ", " + y + ") du calque '" + groundLayerName
-                            + "' : " + ground + " n'est pas un sol (layer == 0).");
+                        "Cell (" + x + ", " + y + ") of layer '" + groundLayerName
+                            + "': '" + ground + "' is not a ground tile (layer == 0).");
                 }
                 tiles[x][y] = new Tile(ground);
             }
@@ -318,13 +317,13 @@ public final class TiledMapLoader {
             String requiredGround = element.getRequiredGround();
             if (!availableGrounds.contains(requiredGround)) {
                 throw new IllegalArgumentException(
-                    "L'élément '" + element.getId() + "' requiert un sol inconnu : " + requiredGround);
+                    "Element '" + element.getId() + "' requires an unknown ground: " + requiredGround);
             }
             String requiredInfra = element.getRequiredInfra();
             if (!"EMPTY".equals(requiredInfra) && !availableInfras.contains(requiredInfra)) {
                 throw new IllegalArgumentException(
-                    "L'élément '" + element.getId()
-                        + "' requiert une infrastructure inconnue : " + requiredInfra);
+                    "Element '" + element.getId()
+                        + "' requires an unknown infrastructure: " + requiredInfra);
             }
         }
     }
@@ -333,7 +332,7 @@ public final class TiledMapLoader {
         Object raw = props.get(name);
         if (raw == null || raw.toString().isBlank()) {
             throw new IllegalArgumentException(
-                "Propriété de carte manquante ou vide : '" + name + "' (Map > Map Properties dans Tiled).");
+                "Missing or empty map property: '" + name + "' (Map > Map Properties in Tiled).");
         }
         return raw.toString().trim();
     }
@@ -342,7 +341,7 @@ public final class TiledMapLoader {
         Object raw = props.get(name);
         if (raw == null) {
             throw new IllegalArgumentException(
-                "Propriété '" + name + "' manquante sur " + context + " : nombre entier attendu.");
+                "Missing property '" + name + "' on " + context + ": integer expected.");
         }
         if (raw instanceof Integer i) {
             return i;
@@ -351,7 +350,7 @@ public final class TiledMapLoader {
             return Integer.parseInt(raw.toString().trim());
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException(
-                "Propriété '" + name + "' de " + context + " : nombre entier attendu (reçu '" + raw + "').",
+                "Property '" + name + "' on " + context + ": integer expected (got '" + raw + "').",
                 e);
         }
     }
@@ -360,7 +359,7 @@ public final class TiledMapLoader {
         Object raw = props.get(name);
         if (raw == null) {
             throw new IllegalArgumentException(
-                "Propriété '" + name + "' manquante sur " + context + " : nombre décimal attendu.");
+                "Missing property '" + name + "' on " + context + ": decimal number expected.");
         }
         if (raw instanceof Number n) {
             return n.floatValue();
@@ -369,7 +368,7 @@ public final class TiledMapLoader {
             return Float.parseFloat(raw.toString().trim());
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException(
-                "Propriété '" + name + "' de " + context + " : nombre décimal attendu (reçu '" + raw + "').",
+                "Property '" + name + "' on " + context + ": decimal number expected (got '" + raw + "').",
                 e);
         }
     }
@@ -386,7 +385,7 @@ public final class TiledMapLoader {
     private String requireNonBlank(String value, String elementId, String propertyName, int tileId) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(
-                "Propriété requise '" + propertyName + "' manquante sur la tuile " + tileId
+                "Missing required property '" + propertyName + "' on tile " + tileId
                     + " ('" + elementId + "').");
         }
         return value.trim();
