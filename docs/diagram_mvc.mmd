@@ -1,0 +1,73 @@
+%% Source of diagram_mvc.png. To change it: edit this file, open it in a Mermaid editor and export the PNG again.
+classDiagram
+    direction TB
+
+    class UrbanisGame {
+        +create()
+        +render()
+        +dispose()
+    }
+    class TiledMapLoader {
+        +load(filePath, ...) MapLoadResult
+    }
+    class TiledProperties {
+        -MapProperties properties
+        -String owner
+        ~readString(name) String
+        ~readInt(name) int
+        ~readFloat(name) float
+    }
+    class MapLoadResult {
+        +getGameMap() GameMap
+        +getFactory() PluggableFactory
+        +getSettings() GameSettings
+        +getTextures() Map
+        +dispose()
+    }
+    class GameController {
+        +touchDown(...) boolean
+        +scrolled(amountX, amountY) boolean
+        +update(deltaSeconds)
+    }
+    class IsometricMapView {
+        +update()
+        +render(batch)
+        +moveCamera(dx, dy)
+        +zoomCamera(amount)
+    }
+    class HudView {
+        +update()
+        +render(batch)
+        +covers(screenX, screenY) boolean
+        +getPrototypeIdAt(screenX, screenY) String
+        +showRefusalFor(x, y, id)
+    }
+    class IsometricProjection {
+        +gridToWorld(x, y) Vector2
+        +gridToWorld(x, y, out) Vector2
+        +worldToGrid(worldX, worldY) GridPoint2
+    }
+    class BuildButton
+    class HudPainter
+    class GameModel
+    class Observer {
+        <<interface>>
+        +update()
+    }
+
+    UrbanisGame ..> TiledMapLoader : uses
+    UrbanisGame --> MapLoadResult
+    UrbanisGame --> GameController
+    TiledMapLoader ..> TiledProperties : reads with
+    TiledMapLoader ..> MapLoadResult : creates
+    GameController --> IsometricMapView
+    GameController --> HudView
+    GameController --> GameModel : acts on
+    IsometricMapView --> GameModel : reads
+    HudView --> GameModel : reads
+    IsometricMapView --> IsometricProjection
+    HudView *-- BuildButton
+    HudView *-- HudPainter
+    BuildButton --> HudPainter
+    Observer <|.. IsometricMapView
+    Observer <|.. HudView
