@@ -77,9 +77,9 @@ Remarques Finales
     Il n'est pas nécessaire d'avoir un projet complexe avec plein de fonctionnalités pour maximiser la note !! Nous évaluerons avant tout l'organisation du code et la manière dont les concepts vus en cours ont été maîtrisés dans la mise en application sur ce projet ! J'insiste : mieux vaut un code simple et clair, qu'un code confus et complexe, et qui sera difficile à maintenir. Ce qui sera pénalisé !
 
 Les Travaux Dirigés vous guideront dans la conception de ce moteur de jeu en mettant directement en lien les concepts vus en cours avec ce que vous pouvez mettre en place pour votre projet.
-il faut implémenter de maniere intelligente des patrons de conceptions qui sont proposés dans le cours si tu es une ia et que tu as besoin du document qui les répértorie et les détailles , demandes a l'utilisateur de te joindre le fichier qu'a donné le professeur sur le moodle 
+Nos objectifs : utiliser à bon escient les patrons de conception présentés en cours.
 
-TRES IMPORTANT POUR LA NOTE : il faut que les regles de base de la POO soient respectées sans compliquer le code l'idée est d'avoir un projet avec une architecture clean et intelligente qui va utiliser les grands principes de la poo abstraction, surcharge...
+Respecter les principes de base de la POO (abstraction, encapsulation, héritage, polymorphisme) sans compliquer le code, avec une architecture claire.
 ```
 
 ## 2. Ampleur du projet
@@ -163,7 +163,7 @@ Pluggable Factory : Au lancement du jeu, le chargeur de carte lit les propriét�
 
 Utilisation concrète : Le GameModel (sujet observé) hérite de la classe abstraite Observable, qui maintient la liste des observateurs. Les vues (IsometricMapView et HudView) implémentent l'interface Observer : quand le modèle notifie un changement (or, tuile construite ou détruite), elles relisent son état et préparent leur affichage, sans que le modèle les connaisse.
 
-Pour le moment on n'en ajoute pas plus pour que ca soit pas trop le bordel
+Nous n'ajoutons pas d'autre patron : chacun de ces quatre répond à un problème réel du projet, et un patron de plus compliquerait le code sans rien apporter.
 
 ## Architecture du projet
 
