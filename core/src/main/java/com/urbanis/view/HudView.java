@@ -134,6 +134,18 @@ public final class HudView implements Observer, Disposable {
     }
 
     /**
+     * Tells whether the given LibGDX screen coordinates (origin at top-left) are on the top bar
+     * or on a build button, so that the controller does not send the click to the map behind.
+     *
+     * @param screenX pointer X coordinate in window pixels
+     * @param screenY pointer Y coordinate in window pixels (top-down)
+     * @return {@code true} if the HUD covers the map at this point
+     */
+    public boolean covers(int screenX, int screenY) {
+        return screenY < topBarHeight || getPrototypeIdAt(screenX, screenY) != null;
+    }
+
+    /**
      * Returns the element id of the build button under the given LibGDX screen
      * coordinates (origin at top-left), or {@code null} if none was hit.
      *

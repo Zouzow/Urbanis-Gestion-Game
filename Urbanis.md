@@ -287,7 +287,7 @@ public MapLoadResult load(String filePath, String groundLayerName,
 
 * `filePath` : chemin de la carte depuis `assets/` (par exemple `"maps/first_map.tmx"`).
 * `groundLayerName` : nom du calque de tuiles qui contient le sol (couche 0). Obligatoire : chaque case doit contenir un sol.
-* `infrastructureLayerName`, `constructionLayerName` : noms des calques des couches 1 et 2. **Facultatifs** : un calque absent de la carte est ignoré. Les éléments qui y sont peints sont posés gratuitement au début de la partie, avec les mêmes règles de pose qu'une construction du joueur (la couche 1 est donc remplie avant la couche 2).
+* `infrastructureLayerName`, `constructionLayerName` : noms des calques des couches 1 et 2. **Facultatifs** : la carte peut ne pas les avoir. Un calque de tuiles qui porte un autre nom est une erreur. Les éléments qui y sont peints sont posés gratuitement au début de la partie, avec les mêmes règles de pose qu'une construction du joueur (la couche 1 est donc remplie avant la couche 2).
 * `UrbanisGame` utilise les noms `ground`, `infrastructure` et `construction`.
 
 ### `MapLoadResult` (`loader`)
@@ -317,7 +317,9 @@ Une classe `final` qui implémente `Disposable` (LibGDX). Elle garde la `TiledMa
   * un élément qui demande un sol inconnu : erreur ;
   * un élément qui demande une infrastructure inconnue (ni `EMPTY`, ni l'`id` d'une infrastructure de couche 1) : erreur ;
   * dans les calques des couches 1 et 2 : une tuile de la mauvaise couche, ou un élément qui ne peut pas être posé sur sa case : erreur ;
-  * une carte qui n'est pas isométrique : erreur.
+  * une carte qui n'est pas isométrique : erreur ;
+  * un calque de tuiles dont le nom n'est pas connu du jeu : erreur, car ses éléments disparaîtraient sans message ;
+  * une tuile dont l'`id` est `EMPTY`, mot réservé : erreur.
 * Les messages désignent une tuile du tileset par **l'ID affiché par Tiled**. LibGDX numérote les tuiles de tous les tilesets à la suite (à partir du `firstgid` de chaque tileset) : le loader retire ce décalage.
 * Les réglages de la partie sont lus dans les **propriétés de la carte** (`tiledMap.getProperties()`), pas dans celles d'un calque. Une propriété manquante est une erreur. Leurs valeurs sont vérifiées par `GameSettings`, le loader n'a pas à le refaire.
 * **La case `(x, y)` du modèle est la case `(x, y)` de Tiled** : colonne `x`, ligne `y` comptée depuis le haut. `TmxMapLoader` range les lignes à l'envers (`getCell(x, 0)` est la **dernière** ligne de Tiled) : le loader lit donc la case du modèle `(x, y)` avec `getCell(x, hauteur - 1 - y)`.
@@ -357,7 +359,7 @@ Lève une `NullPointerException` si un paramètre est `null`. Le solde de dépar
 | :-- | :-- |
 | `boolean construct(int x, int y, String id)` | Construit l'élément `id` sur la case `(x, y)`. Renvoie `true` si la case est dans la carte, si le joueur a assez d'or et si l'élément peut être posé. Le prix n'est retiré **qu'après** une pose réussie. Sinon, renvoie `false` sans rien changer. |
 | `boolean destroyTopLayer(int x, int y)` | Détruit la couche occupée la plus haute de la case, gratuitement et sans remboursement. Renvoie `false` si la case est hors de la carte ou si ses couches 1 et 2 sont vides. |
-| `void advanceTime(float deltaSeconds)` | Fait avancer le temps. Chaque fois que `incomeInterval` secondes sont écoulées au total, le solde augmente du revenu de toute la carte. Le temps qui dépasse est conservé pour le cycle suivant. |
+| `void advanceTime(float deltaSeconds)` | Fait avancer le temps. Chaque fois que `incomeInterval` secondes sont écoulées au total, le solde augmente du revenu de toute la carte. Le temps qui dépasse est conservé pour le cycle suivant. Le solde est plafonné à `Integer.MAX_VALUE`. |
 
 Erreurs :
 * un `id` qu'aucun prototype ne porte est une erreur de programmation : `IllegalArgumentException` (levée par la factory). C'est vrai pour toutes les méthodes qui prennent un `id`, questions comprises ;
@@ -466,6 +468,7 @@ public HudView(GameModel model, Map<String, TextureRegion> textures)
 public void update()
 public void render(SpriteBatch batch)
 public void resize(int width, int height)
+public boolean covers(int screenX, int screenY)
 public String getPrototypeIdAt(int screenX, int screenY)
 public void setSelectedElementId(String elementId)
 public void showRefusalFor(int gridX, int gridY, String elementId)
@@ -478,6 +481,7 @@ public void dispose()
 | `HudView(model, textures)` | Crée un `BuildButton` par prototype, avec son icône. Une icône manquante lève une `IllegalStateException`. |
 | `update()` | Relit le solde, l'objectif, la victoire et le nom de la carte et, pour chaque bouton, `canAfford(id)` (bouton grisé si trop cher). |
 | `render(batch)` | Dessine la barre du haut (carte, or, objectif ou « Goal reached! », rappel des commandes), le message de refus et les boutons : icône, identifiant, prix, revenu s'il y en a un. Le bouton de l'élément choisi est encadré. |
+| `covers(screenX, screenY)` | Renvoie `true` si le point est sur la barre du haut ou sur un bouton. Le contrôleur n'envoie alors pas le clic à la carte cachée derrière. |
 | `getPrototypeIdAt(screenX, screenY)` | Renvoie l'`id` du bouton sous le clic, ou `null`. Prend directement les **coordonnées d'écran de LibGDX** (origine en haut à gauche) : le contrôleur n'a rien à convertir. |
 | `setSelectedElementId(id)` | Mémorise l'élément à encadrer (`null` : aucun). C'est le contrôleur qui garde l'élément choisi : le HUD ne fait que l'afficher. |
 | `showRefusalFor(x, y, id)` | Affiche la raison d'un refus de construction, en **posant les questions au modèle** : `canAfford(id)` est appelée en premier (un `id` inconnu lève donc toujours une exception), puis le message dépend de `isInside(x, y)`, `canAfford(id)` et `canBuildAt(x, y, id)`. Le message disparaît au bout de 3 secondes. |
@@ -509,9 +513,9 @@ public int getTileHeight()
 * Il connaît le modèle, le HUD et la vue de la carte (pour sa caméra et sa projection). Il retient l'élément choisi (son `id`, `null` au départ).
 * **Clic gauche** :
   1. si `hud.getPrototypeIdAt(screenX, screenY)` renvoie un `id`, cet élément devient l'élément choisi, puis `hud.setSelectedElementId(id)`. Un clic sur le bouton de l'élément déjà choisi le désélectionne (`null`) ;
-  2. sinon, si un élément est choisi : conversion du clic en point du monde avec `mapView.getCamera().unproject(...)`, puis en case avec `projection.worldToGrid(...)`, puis `model.construct(x, y, id)`. En cas de succès, `hud.clearMessage()` ; en cas de refus, `hud.showRefusalFor(x, y, id)` ;
-  3. sinon (aucun élément choisi), le clic est ignoré.
-* **Clic droit** : conversion du clic en case de la même façon, puis `model.destroyTopLayer(x, y)`. Un refus (rien à détruire) n'affiche rien.
+  2. sinon, si un élément est choisi et que `hud.covers(screenX, screenY)` est faux : conversion du clic en point du monde avec `mapView.getCamera().unproject(...)`, puis en case avec `projection.worldToGrid(...)`, puis `model.construct(x, y, id)`. En cas de succès, `hud.clearMessage()` ; en cas de refus, `hud.showRefusalFor(x, y, id)` ;
+  3. sinon (aucun élément choisi, ou clic sur la barre du haut), le clic est ignoré.
+* **Clic droit** : ignoré si `hud.covers(screenX, screenY)` est vrai. Sinon, conversion du clic en case de la même façon, puis `model.destroyTopLayer(x, y)`. Un refus (rien à détruire) n'affiche rien.
 * **Flèches** : `update(deltaSeconds)`, appelée à chaque image par `UrbanisGame`, regarde quelles flèches sont enfoncées et appelle `mapView.moveCamera(dx, dy)`. La distance est proportionnelle au temps écoulé : la carte défile tant que la touche est enfoncée, à la même vitesse quelle que soit la fréquence d'affichage.
 * **Molette** : `scrolled` appelle `mapView.zoomCamera(...)`. Vers le bas, on dézoome ; vers le haut, on zoome.
 * Il n'applique **aucune** règle du jeu : il transmet les actions au modèle, et c'est le HUD qui demande au modèle la raison d'un refus. La caméra ne concerne que la vue : le modèle n'en sait rien.
