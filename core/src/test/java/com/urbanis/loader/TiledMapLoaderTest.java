@@ -182,20 +182,21 @@ class TiledMapLoaderTest {
     @Test
     void anElementThatCanNeverBeBuiltIsRefused() {
         // The house needs a bridge on land, but bridges are only built on water.
+        String bridgeProperties = "<property name=\"price\" type=\"int\" value=\"1\"/>"
+            + "<property name=\"requiredGround\" value=\"WATER\"/>";
         String map = validMap.replace("<property name=\"requiredInfra\" value=\"CONCRETE\"/>",
                 "<property name=\"requiredInfra\" value=\"BRIDGE\"/>")
-            .replace("<tile id=\"2\">", tile(3, "WATER", 0, "") + tile(4, "BRIDGE", 1, "WATER") + "<tile id=\"2\">")
+            .replace("<tile id=\"2\">", tile(3, "WATER", 0, "") + tile(4, "BRIDGE", 1, bridgeProperties) + "<tile id=\"2\">")
             .replace(">3,0<", ">0,0<");
 
         assertRefused(map, "'HOUSE' can never be built");
     }
 
-    private String tile(int number, String id, int layer, String requiredGround) {
+    private String tile(int number, String id, int layer, String otherProperties) {
         return "<tile id=\"" + number + "\"><properties>"
             + "<property name=\"id\" value=\"" + id + "\"/>"
             + "<property name=\"layer\" type=\"int\" value=\"" + layer + "\"/>"
-            + "<property name=\"price\" type=\"int\" value=\"1\"/>"
-            + "<property name=\"requiredGround\" value=\"" + requiredGround + "\"/>"
+            + otherProperties
             + "</properties><image source=\"tile.png\" width=\"64\" height=\"48\"/></tile>";
     }
 
@@ -209,6 +210,28 @@ class TiledMapLoaderTest {
         assertRefused(validMap.replace("name=\"layer\" type=\"int\" value=\"2\"", "name=\"layer\" type=\"int\" value=\"5\""),
             "Property 'layer' on tile 2");
         assertRefused(validMap.replace("value=\"HOUSE\"", "value=\"CONCRETE\""), "each id must be unique");
+    }
+
+    @Test
+    void aMisspelledPropertyIsRefused() {
+        assertRefused(validMap.replace("name=\"income\"", "name=\"incomme\""),
+            "Unexpected property 'incomme' on tile 2 of tileset 'test' ('HOUSE')");
+    }
+
+    @Test
+    void aGroundCannotHaveThePropertiesOfAnElement() {
+        assertRefused(validMap.replace("<property name=\"id\" value=\"LAND\"/>",
+                "<property name=\"id\" value=\"LAND\"/><property name=\"price\" type=\"int\" value=\"10\"/>"),
+            "Unexpected property 'price' on tile 0 of tileset 'test' ('LAND')");
+    }
+
+    @Test
+    void theBuiltInFieldsOfATiledTileAreAccepted() throws IOException {
+        MapLoadResult result = load(validMap.replace("<tile id=\"2\">",
+            "<tile id=\"2\" type=\"Building\" probability=\"0.5\">"));
+
+        Assertions.assertEquals(5, result.getFactory().getPrototype("HOUSE").getIncome());
+        result.dispose();
     }
 
     @Test

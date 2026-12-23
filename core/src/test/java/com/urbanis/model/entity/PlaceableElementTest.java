@@ -110,6 +110,18 @@ class PlaceableElementTest {
     }
 
     @Test
+    void onlyAnElementThatNeedsLayerOneRequiresAnInfrastructure() {
+        Assertions.assertTrue(landRoad.requiresInfrastructure());
+        Assertions.assertFalse(field.requiresInfrastructure());
+        Assertions.assertFalse(concrete.requiresInfrastructure());
+    }
+
+    @Test
+    void constructorRejectsTheReservedIdEmpty() {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new Infrastructure("EMPTY", 10, "LAND"));
+    }
+
+    @Test
     void constructorRejectsANullId() {
         Assertions.assertThrows(NullPointerException.class, () -> new Infrastructure(null, 10, "LAND"));
     }

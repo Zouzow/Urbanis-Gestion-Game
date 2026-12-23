@@ -5,8 +5,10 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.math.GridPoint2;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.math.Vector3;
 import com.urbanis.model.GameModel;
 import com.urbanis.model.entity.PlaceableElement;
 import com.urbanis.model.observer.Observer;
@@ -29,6 +31,8 @@ public final class IsometricMapView implements Observer {
     private final IsometricProjection projection;
     private final OrthographicCamera camera;
     private final Vector2 tilePos;
+    // Reused for every click because Camera.unproject overwrites the vector it receives.
+    private final Vector3 touchPoint;
     private final int mapWidth;
     private final int mapHeight;
     private final TextureRegion[][][] cachedLayers;
@@ -55,6 +59,7 @@ public final class IsometricMapView implements Observer {
             Math.max(1, Gdx.graphics.getWidth()),
             Math.max(1, Gdx.graphics.getHeight()));
         this.tilePos = new Vector2();
+        this.touchPoint = new Vector3();
         this.mapWidth = model.getMapWidth();
         this.mapHeight = model.getMapHeight();
         this.cachedLayers = new TextureRegion[totalLayers][mapWidth][mapHeight];
@@ -126,8 +131,7 @@ public final class IsometricMapView implements Observer {
     }
 
     /**
-     * Returns the camera used to render the map, so the controller can call
-     * {@code camera.unproject(...)} with the exact same projection.
+     * Returns the camera used to render the map.
      *
      * @return the map camera
      */
@@ -136,12 +140,18 @@ public final class IsometricMapView implements Observer {
     }
 
     /**
-     * Returns the shared projection helper used for rendering.
+     * Finds the tile displayed at the given LibGDX screen coordinates (origin at top-left).
+     * It uses the camera and the projection that draw the map, so the result is always the tile
+     * that the player sees at this point.
      *
-     * @return the isometric projection
+     * @param screenX pointer X coordinate in window pixels
+     * @param screenY pointer Y coordinate in window pixels (top-down)
+     * @return the column and row of the tile; may be outside the map
      */
-    public IsometricProjection getProjection() {
-        return projection;
+    public GridPoint2 screenToGrid(int screenX, int screenY) {
+        touchPoint.set(screenX, screenY, 0f);
+        camera.unproject(touchPoint);
+        return projection.worldToGrid(touchPoint.x, touchPoint.y);
     }
 
     private void refreshCache() {

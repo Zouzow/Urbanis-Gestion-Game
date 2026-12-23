@@ -16,7 +16,7 @@ public class IncomeElement extends PlaceableElement {
      * @param requiredInfra  required infrastructure on layer 1 ({@code "EMPTY"}, {@code "CONCRETE"}, or {@code "BRIDGE"})
      * @param income         amount of golds generated per cycle (greater than or equal to 0)
      * @throws NullPointerException     if {@code id}, {@code requiredGround}, or {@code requiredInfra} is {@code null}
-     * @throws IllegalArgumentException if {@code price} or {@code income} is negative
+     * @throws IllegalArgumentException if {@code id} is {@code "EMPTY"}, or {@code price} or {@code income} is negative
      */
     public IncomeElement(String id, int price, String requiredGround,
                          String requiredInfra, int income) {

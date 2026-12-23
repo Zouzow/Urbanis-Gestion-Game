@@ -1,6 +1,8 @@
 package com.urbanis.loader;
 
 import com.badlogic.gdx.maps.MapProperties;
+import java.util.Iterator;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -32,6 +34,26 @@ final class TiledProperties {
 
     boolean contains(String name) {
         return properties.containsKey(name);
+    }
+
+    /**
+     * Checks that there is no other property than the expected ones. Otherwise, a misspelled
+     * optional property would be ignored without a message.
+     *
+     * @throws IllegalArgumentException if a property is not in {@code expectedNames}
+     */
+    void checkNames(List<String> expectedNames) {
+        // LibGDX stores these built-in fields of a Tiled tile together with its custom properties.
+        List<String> builtInNames = List.of("type", "probability", "terrain");
+        Iterator<String> names = properties.getKeys();
+        while (names.hasNext()) {
+            String name = names.next();
+            if (!expectedNames.contains(name) && !builtInNames.contains(name)) {
+                throw new IllegalArgumentException("Unexpected property '" + name + "' on " + owner
+                    + ": the game only reads " + String.join(", ", expectedNames)
+                    + " here (lower and upper case matter).");
+            }
+        }
     }
 
     /**
