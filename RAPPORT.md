@@ -88,6 +88,7 @@ Nous avons choisi un **jeu de gestion de ville en vue isométrique**, inspiré d
 **Créer une carte**
 1. Dans Tiled, créer une carte isométrique et un tileset dont chaque tuile porte des propriétés personnalisées (voir le tableau ci-dessous).
 2. Peindre le sol dans un calque de tuiles nommé `ground`. Chaque case doit contenir un sol.
+   Facultatif : peindre des éléments dans les calques `infrastructure` (couche 1) et `construction` (couche 2). Ils sont posés gratuitement au début de la partie, s'ils respectent les règles de construction.
 3. Renseigner les réglages de la partie dans les **propriétés de la carte** (Map > Map Properties).
 4. Enregistrer la carte dans `assets/maps`, puis la lancer avec `sh run.sh maps/ma_carte.tmx` (ou `run.bat maps\ma_carte.tmx`).
 
@@ -111,6 +112,8 @@ Nous avons choisi un **jeu de gestion de ville en vue isométrique**, inspiré d
 | `requiredInfra` | texte | couche 2 | Infrastructure exigée : `EMPTY` (aucune) ou l'`id` d'une infrastructure |
 | `income` | int | couche 2 (facultatif) | Or rapporté à chaque versement ; `0` par défaut |
 
+Une infrastructure ne rapporte rien et se pose toujours sur une couche 1 vide : si sa tuile a un `income` non nul ou un `requiredInfra` autre que `EMPTY`, le chargement s'arrête avec une erreur, plutôt que d'ignorer la propriété sans rien dire.
+
 **Ajouter un nouveau bâtiment** se fait uniquement dans Tiled : on ajoute une image au tileset et on lui donne ses propriétés. Le moteur le crée au chargement et l'ajoute au menu, sans aucune ligne de Java.
 
 **Comment le moteur interprète la carte**
@@ -122,6 +125,7 @@ Nous avons choisi un **jeu de gestion de ville en vue isométrique**, inspiré d
   - couche 2 sans revenu : un `NonIncomeElement`.
 - Il range chaque prototype dans la `PluggableFactory`, et chaque image sous son `id`.
 - Il construit la grille du modèle (`GameMap`) à partir du calque `ground`.
+- Il pose les éléments des calques `infrastructure` puis `construction`, s'ils existent, en passant par `Tile.place` : les règles de construction sont les mêmes que pour le joueur.
 - Il vérifie que chaque sol et chaque infrastructure demandés existent bien dans la carte.
 - Il lit les réglages de la partie dans les propriétés de la carte, et `GameSettings` vérifie leurs valeurs.
 
@@ -347,7 +351,7 @@ Nous n'avons pas ajouté d'autre patron : chacun de ceux-ci répond à un probl�
 
 ### Tests
 
-Le projet compte 88 tests JUnit (`./gradlew test`). Le modèle en a 83, possibles parce qu'il ne dépend pas de LibGDX et que le temps lui est donné en paramètre (`advanceTime`). `IsometricProjection` est aussi testée, car c'est une classe de calcul pur :
+Le projet compte 101 tests JUnit (`./gradlew test`). Le modèle en a 96, possibles parce qu'il ne dépend pas de LibGDX et que le temps lui est donné en paramètre (`advanceTime`). `IsometricProjection` est aussi testée, car c'est une classe de calcul pur :
 
 | Classe testée | Tests |
 | :-- | :-- |
@@ -355,9 +359,11 @@ Le projet compte 88 tests JUnit (`./gradlew test`). Le modèle en a 83, possible
 | `PlaceableElement` et ses sous-classes | 17 |
 | `GameSettings` | 13 |
 | `PluggableFactory` | 11 |
+| `Tile` | 9 |
+| `GameMap` | 4 |
 | `IsometricProjection` | 5 |
 
-**[À COMPLÉTER : tests de `Tile` et `GameMap` quand ils seront ajoutés.]**
+Le loader n'a pas de test automatique : `TmxMapLoader` charge des textures, ce qui demande une fenêtre OpenGL. Ses messages d'erreur ont été vérifiés à la main, sur des cartes volontairement fausses (carte non isométrique, `id` en double, prix écrit en texte, revenu sur un pont, élément posé sur la mauvaise case ou dans le mauvais calque).
 
 ### Utiliser et étendre la librairie du moteur de jeu
 
@@ -423,6 +429,7 @@ Le projet compte 88 tests JUnit (`./gradlew test`). Le modèle en a 83, possible
 - Documentation de LibGDX : <https://libgdx.com/wiki/>
 - Documentation de Tiled : <https://doc.mapeditor.org/>
 - gdx-liftoff, générateur de projets LibGDX : <https://github.com/libgdx/gdx-liftoff>
+- Images des bâtiments, du béton et du pont : générées par notre script `tools/tiles_generator.py` (bibliothèque Pillow : <https://python-pillow.org/>). **[À COMPLÉTER avec Enzo : origine de `land_tile.png` et `water_tile.png`]**
 - Cours de programmation orientée objet et de patrons de conception (CM8, CM9 et supports « patrons de création, comportementaux, structurels et hybrides »)
 - **[À COMPLÉTER : tutoriels ou articles utilisés par chacun]**
 
