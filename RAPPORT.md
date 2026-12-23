@@ -451,12 +451,10 @@ Le projet a aussi ses limites : `TiledMapLoader` reste la classe la plus longue,
 
 ### Défis rencontrés
 
-**[À COMPLÉTER. Pistes :]**
-- Faire correspondre un clic à l'écran avec une case de la grille isométrique : l'axe `y` de Tiled part du haut, celui de LibGDX du bas, et les images des sols sont plus hautes que le losange logique.
-- Coordonner quatre personnes sur des parties qui dépendent les unes des autres : nous avons écrit des contrats entre les parties avant de coder.
-- Respecter les contraintes du cours (pas d'`enum` ni de `static`) tout en gardant un code simple : les identifiants viennent de Tiled, sous forme de `String`.
-- Une fusion qui cassait la compilation de `main` a dû être annulée, puis le loader a été réécrit.
-- Donner des messages d'erreur clairs pour une carte mal construite, puisque l'utilisateur crée ses cartes lui-même.
+- **La grille isométrique.** Il fallait retrouver la bonne case à partir d'un clic, alors que l'axe `y` part du haut dans Tiled et du bas dans LibGDX. Tout le calcul est maintenant dans `IsometricProjection`, utilisée à la fois pour dessiner et pour cliquer, et le loader remet les lignes dans l'ordre de Tiled.
+- **L'alignement des dalles en hauteur.** Les images des sols sont plus hautes que le losange d'une case (48 px contre 32), car elles montrent l'épaisseur du bloc. La vue les descend donc de cette différence, pour que leur face du dessus tombe exactement sur la case. Le béton et le pont ajoutent 4 px d'épaisseur : les bâtiments qui se posent dessus sont dessinés 4 px plus haut dans leur image. Cette règle est expliquée dans `GUIDE_TILED.md`.
+- **Une branche `main` cassée.** La fusion de la première version du loader empêchait le projet de compiler. Nous l'avons annulée, puis le loader a été réécrit.
+- **Le travail à quatre.** Nos parties dépendent les unes des autres. Nous avons donc écrit des contrats entre elles (`Urbanis.md`) : ce que chaque partie fournit aux autres, avec les noms des méthodes.
 
 ### Perspectives
 
