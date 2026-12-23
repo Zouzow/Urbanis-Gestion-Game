@@ -56,7 +56,7 @@ Le dépôt fournit un tileset prêt à l'emploi, `assets/tilesets/advanced_first
 | :-- | :-- |
 | Orientation | **Isometric** (et non *Orthogonal*, ni *Isometric (Staggered)*) |
 | Tile layer format | **CSV** (ou *Base64 (zlib)*, mais pas *Zstandard*) |
-| Map size | **Fixed**, par exemple 20 × 20 tuiles |
+| Map size | **Fixed** (et non *Infinite*), par exemple 20 × 20 tuiles |
 | Tile size | **64 × 32** px |
 
 **2. L'enregistrer dans `assets/maps`.** Choisir *File > Save As…* et enregistrer par exemple `assets/maps/ma_carte.tmx`. La carte, son tileset et ses images doivent tous être dans le dossier `assets`, sinon le jeu ne les trouve pas.
@@ -99,7 +99,7 @@ Placer ces calques au-dessus de `ground` dans le panneau *Layers*, pour que l'ap
 
 Les éléments peints dans ces calques sont posés **gratuitement** au lancement, mais ils suivent **les mêmes règles** qu'une construction du joueur. Une maison dans `construction` doit donc avoir un béton à la même case dans `infrastructure`, sur un sol `LAND`. Sinon, le jeu refuse la carte et dit quelle case corriger.
 
-Si ces calques n'existent pas, la partie commence sans aucune construction. Un calque **de tuiles** qui porte un autre nom est refusé, pour qu'une faute de frappe (`Infrastructure` au lieu de `infrastructure`) ne fasse pas disparaître ses éléments sans prévenir. Les autres calques (objets, image, groupe) sont ignorés par le jeu.
+Si ces calques n'existent pas, la partie commence sans aucune construction. Un calque **de tuiles** qui porte un autre nom est refusé, pour qu'une faute de frappe (`Infrastructure` au lieu de `infrastructure`) ne fasse pas disparaître ses éléments sans prévenir. Un groupe de calques et deux calques de tuiles du même nom sont refusés pour la même raison. Les calques d'objets et d'image sont ignorés par le jeu.
 
 ## 5. Lancer la carte
 
@@ -276,11 +276,14 @@ Les messages désignent les tuiles et les cases avec les numéros affichés par 
 | `Map file not found in assets/` | Mauvais chemin | Donner le chemin depuis `assets`, par exemple `maps/ma_carte.tmx` |
 | `Failed to load Tiled map: … a property declared as int or float … is not a number` | Propriété de type int ou float qui contient du texte (fichier modifié à la main) | Écrire un nombre, ou changer le type de la propriété en string |
 | `Failed to load Tiled map` | Fichier illisible, ou image ou tileset introuvable | Vérifier que le tileset et les images sont dans `assets`, et le format des calques (CSV) |
+| `The map must not be infinite` | Carte infinie | *Map > Map Properties* : décocher **Infinite** |
 | `The map must be isometric` | Carte orthogonale ou *staggered* | *Map > Map Properties > Orientation* : **Isometric** |
 | `Missing property 'mapName' on the map` (ou une autre) | Réglage de la partie manquant | Section 3 |
 | `startingBalance cannot be negative`, `goalBalance cannot be negative` | Valeur négative | Mettre 0 ou plus |
 | `incomeInterval must be a strictly positive number` | `incomeInterval` à 0 ou négatif | Mettre une durée en secondes, par exemple `2` |
 | `Unknown tile layer 'X'` | Calque de tuiles mal nommé | Le renommer en `ground`, `infrastructure` ou `construction`, en minuscules, ou le supprimer |
+| `Several tile layers have the same name` | Deux calques de tuiles du même nom | N'en garder qu'un |
+| `The game does not read groups of layers` | Calques rangés dans un groupe | Sortir les calques du groupe |
 | `The map has no tile layer named 'ground'` | Calque de sol absent | Ajouter un calque de tuiles `ground` |
 | `The cell (x, y) of layer 'ground' is empty` | Case sans sol | Peindre un sol sur cette case |
 | `... which is not a ground (its 'layer' is not 0)` | Élément peint dans le calque `ground` | Le déplacer dans `infrastructure` ou `construction` |
@@ -296,6 +299,7 @@ Les messages désignent les tuiles et les cases avec les numéros affichés par 
 | `Property 'requiredInfra' … an infrastructure (layer 1) is always built on an empty layer 1` | `requiredInfra` sur une infrastructure | Supprimer la propriété ou la mettre à `EMPTY` |
 | `Element 'X' requires an unknown ground` | `requiredGround` qui ne correspond à aucun sol | Corriger la faute de frappe, ou ajouter ce sol (section 7) |
 | `Element 'X' requires an unknown infrastructure` | `requiredInfra` qui n'est ni `EMPTY` ni l'`id` d'une infrastructure | Corriger la faute de frappe, ou ajouter cette infrastructure |
+| `Element 'X' can never be built` | L'infrastructure exigée ne se construit pas sur le sol exigé (par exemple `WATER` et `CONCRETE`) | Corriger `requiredGround` ou `requiredInfra` |
 | `Price cannot be negative`, `Income cannot be negative` | Valeur négative | Mettre 0 ou plus |
 | `... which belongs to layer 2 (expected layer 1)` | Élément peint dans le mauvais calque | Le déplacer dans le calque de sa couche |
 | `Cannot place 'X' on the cell (x, y) of layer '…'` | Élément posé au départ sur une case qui ne l'accepte pas | Vérifier le sol, l'infrastructure en dessous, et que la couche 2 est libre |
