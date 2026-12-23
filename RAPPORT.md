@@ -11,7 +11,7 @@ Dépôt GitHub : <https://github.com/Zouzow/Urbanis-Gestion-Game>
 | DEVILLE | Hugo | 22411738 | Développeur du modèle du jeu (`GameModel`, `GameSettings`, `PluggableFactory`), du contrôleur et de l'assemblage MVC ; architecture et documentation |
 | BERMOND | Enzo | 22406710 | Développeur de la grille (`Tile`, `GameMap`) et du chargement des cartes Tiled (`TiledMapLoader`) |
 | RECAYTE | Rémi | 22408253 | Développeur des éléments constructibles (`entity`), du patron Observer et de l'affichage isométrique (`view`) |
-| GABEL | Marko | **[À COMPLÉTER : numéro]** | **[À COMPLÉTER : rôle de développeur Java]** |
+| GABEL | Marko | 22300582 | Développeur de la caméra (déplacement et zoom dans `IsometricMapView`, flèches et molette dans `GameController`) |
 
 > **[À SUPPRIMER AVANT LE RENDU]** Le prof pénalise un nom ou un numéro manquant ou mal écrit. Chacun vérifie sa ligne. Chaque membre doit aussi avoir contribué au **code Java** : un rôle sans code Java est pénalisé.
 

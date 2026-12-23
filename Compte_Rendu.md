@@ -8,6 +8,7 @@
 - **Bermond Enzo**, `22406710`, L3 Informatique
 - **RECAYTE Remi**, `22408253`, L3 Informatique
 - **DEVILLE Hugo**, `22411738`, L3 Informatique
+- **GABEL Marko**, `22300582`, L3 Informatique
 
 # Idée pour tiled
 
@@ -53,3 +54,4 @@ On a commencé à regarder quelles propriétés seraient intéressantes à ajout
 | 22/12/2026 | Loader et carte (Enzo, PR #25) : tests de `Tile` et `GameMap`, propriétés de Tiled lues avec un message clair si leur type est faux, sol vérifié (`layer` 0), éléments posés au départ depuis les calques `infrastructure` et `construction`, messages en anglais. Tileset complet (sols, béton, pont et 10 bâtiments) avec leurs images et le script qui les génère, carte jouable `first_map.tmx`, devenue la carte par défaut |
 | 23/12/2026 | Corrections du loader : Javadoc, méthode inutilisée et `instanceof` retirés, erreurs claires pour une carte non isométrique, un `id` en double ou une propriété ignorée sur une infrastructure, numéros de tuile identiques à ceux de Tiled dans les messages. Tests de `Tile` et `GameMap` complétés (101 tests). Tileset réordonné pour le menu, tailles d'images corrigées, petit village de départ sur la carte « Riverside ». Script des images rangé dans `tools/`. `Urbanis.md`, README et rapport mis à jour |
 | 23/12/2026 | Ajout de `GUIDE_TILED.md` : créer une carte avec le tileset fourni, réglages de la partie, éléments posés au départ, ajout d'un élément ou d'un sol, règle des images, propriétés et classes créées par le loader, messages d'erreur. Loader : message clair si une propriété typée int ou float dans Tiled contient du texte |
+| 23/12/2026 | Code mort retiré dans `IsometricMapView` : test d'une carte vide, impossible car `GameMap` refuse une grille vide. `update.bat` supprimé, phrases familières d'`Urbanis.md` reformulées. Numéro d'étudiant de Marko ajouté |

@@ -84,9 +84,6 @@ public final class IsometricMapView implements Observer {
      */
     public void render(SpriteBatch batch) {
         Objects.requireNonNull(batch, "batch must not be null");
-        if (mapWidth == 0 || mapHeight == 0) {
-            return;
-        }
         camera.update();
         batch.setProjectionMatrix(camera.combined);
         batch.setColor(Color.WHITE);
@@ -119,9 +116,6 @@ public final class IsometricMapView implements Observer {
      * Centers the camera on the middle of the logical isometric diamond grid.
      */
     private void centerCamera() {
-        if (mapWidth == 0 || mapHeight == 0) {
-            return;
-        }
         float halfWidth = projection.getTileWidth() / 2f;
         float halfHeight = projection.getTileHeight() / 2f;
         camera.position.set(
