@@ -37,7 +37,7 @@ Nous avons choisi un **jeu de gestion de ville en vue isométrique**, inspiré d
 1. **Un moteur extensible depuis Tiled.** La carte, les sols, les bâtiments (prix, revenu, règles de placement) et les réglages de la partie sont tous décrits dans Tiled. Aucun identifiant de bâtiment n'est écrit dans le code Java. Une personne extérieure doit pouvoir créer sa propre carte, avec ses propres bâtiments, à l'aide de notre guide, puis y jouer.
 2. **Une programmation orientée objet simple et maîtrisée** : encapsulation, héritage, polymorphisme, classes abstraites, interfaces, exceptions et collections, chacun utilisé pour une vraie raison.
 3. **Des patrons de conception du cours utilisés à bon escient** : MVC, Observer, Prototype et Pluggable Factory, chacun pour résoudre un problème précis du projet.
-4. **Un code propre, testé et documenté** : séparation MVC, Javadoc en anglais, tests JUnit sur le modèle.
+4. **Un code propre, testé et documenté** : séparation MVC, Javadoc en anglais, tests JUnit.
 
 ---
 
@@ -198,155 +198,19 @@ Le moteur suit le patron **MVC** du cours. Le code est dans `core/src/main/java/
 4. Le modèle applique les règles, débite l'or, puis appelle `notifyObservers()`.
 5. Les deux vues relisent l'état du modèle dans `update()`.
 
-**Diagramme de classes**
+**Diagrammes de classes**
 
-> **[À FAIRE : exporter ce diagramme en image pour le PDF.]** GitHub l'affiche directement.
+Pour rester lisibles, ils montrent les attributs et les méthodes principales, pas la totalité. Le premier présente le modèle. Le second montre comment le loader, les vues et le contrôleur s'organisent autour de lui.
 
-```mermaid
-classDiagram
-    direction TB
+![Diagramme de classes du modèle](docs/diagram_model.png)
 
-    class Observable {
-        <<abstract>>
-        -List~Observer~ observers
-        +addObserver(Observer)
-        +removeObserver(Observer)
-        #notifyObservers()
-    }
-    class Observer {
-        <<interface>>
-        +update()
-    }
+*Figure 1. Le modèle : `GameModel` et la grille, les éléments constructibles et leur fabrique, et le patron Observer.*
 
-    class GameModel {
-        -GameMap map
-        -PluggableFactory factory
-        -GameSettings settings
-        -int balance
-        +construct(x, y, id) boolean
-        +destroyTopLayer(x, y) boolean
-        +advanceTime(deltaSeconds)
-        +canAfford(id) boolean
-        +canBuildAt(x, y, id) boolean
-        +isGoalReached() boolean
-    }
-    class GameSettings {
-        +getStartingBalance() int
-        +getIncomeInterval() float
-        +getGoalBalance() int
-        +hasGoal() boolean
-    }
-    class GameMap {
-        -Tile[][] tiles
-        +isInside(x, y) boolean
-        +getTile(x, y) Tile
-        +getTotalIncome() long
-    }
-    class Tile {
-        -String ground
-        -PlaceableElement[] layers
-        +canPlace(element) boolean
-        +place(element) boolean
-        +destroyTopLayer() boolean
-        +getIncome() int
-    }
-    class PluggableFactory {
-        -Map~String, PlaceableElement~ prototypes
-        +addPrototype(prototype)
-        +build(id) PlaceableElement
-        +getPrototypes() Collection
-    }
-    class PlaceableElement {
-        <<abstract>>
-        -String id
-        -int price
-        -int targetLayer
-        -String requiredGround
-        -String requiredInfra
-        +getIncome() int
-        +canBePlacedOn(ground, infraId) boolean
-        +clone() PlaceableElement
-    }
-    class Infrastructure
-    class IncomeElement {
-        -int income
-        +getIncome() int
-    }
-    class NonIncomeElement
+![Diagramme de classes du loader, des vues et du contrôleur](docs/diagram_mvc.png)
 
-    class TiledMapLoader {
-        +load(filePath, groundLayer, infrastructureLayer, constructionLayer) MapLoadResult
-    }
-    class MapLoadResult
-    class TiledProperties {
-        -MapProperties properties
-        -String owner
-        ~readString(name) String
-        ~readInt(name) int
-        ~readFloat(name) float
-    }
+*Figure 2. Le loader, les vues et le contrôleur. `UrbanisGame` crée aussi `GameModel` et les deux vues, et `BuildButton` lit son `PlaceableElement` : ces liens ne sont pas dessinés, pour garder le schéma lisible.*
 
-    class IsometricMapView {
-        +moveCamera(dx, dy)
-        +zoomCamera(amount)
-    }
-    class HudView {
-        +covers(screenX, screenY) boolean
-        +getPrototypeIdAt(screenX, screenY) String
-        +showRefusalFor(x, y, id)
-    }
-    class BuildButton
-    class HudPainter
-    class IsometricProjection {
-        +gridToWorld(x, y) Vector2
-        +gridToWorld(x, y, out) Vector2
-        +worldToGrid(worldX, worldY) GridPoint2
-    }
-    class GameController {
-        +touchDown(screenX, screenY, pointer, button) boolean
-        +scrolled(amountX, amountY) boolean
-        +update(deltaSeconds)
-    }
-    class UrbanisGame
-
-    Observable <|-- GameModel
-    Observable o-- Observer
-    Observer <|.. IsometricMapView
-    Observer <|.. HudView
-
-    GameModel *-- GameMap
-    GameModel *-- PluggableFactory
-    GameModel *-- GameSettings
-    GameMap *-- Tile
-    Tile o-- PlaceableElement
-    PluggableFactory o-- PlaceableElement : prototypes
-
-    PlaceableElement <|-- Infrastructure
-    PlaceableElement <|-- IncomeElement
-    PlaceableElement <|-- NonIncomeElement
-
-    TiledMapLoader ..> MapLoadResult : creates
-    TiledMapLoader ..> TiledProperties : reads with
-    MapLoadResult --> GameMap
-    MapLoadResult --> PluggableFactory
-    MapLoadResult --> GameSettings
-
-    IsometricMapView --> GameModel : reads
-    HudView --> GameModel : reads
-    IsometricMapView --> IsometricProjection
-    HudView *-- BuildButton
-    HudView *-- HudPainter
-    BuildButton --> HudPainter
-    GameController --> GameModel : acts on
-    GameController --> IsometricMapView
-    GameController --> HudView
-
-    UrbanisGame ..> TiledMapLoader
-    UrbanisGame --> GameModel
-    UrbanisGame --> IsometricMapView
-    UrbanisGame --> HudView
-    UrbanisGame ..> GameController
-```
+Légende : flèche à triangle vide pour l'héritage (trait plein) ou l'implémentation d'une interface (pointillés), losange plein pour une composition, losange vide pour une agrégation, flèche simple pour une association, flèche en pointillés pour une simple utilisation. Devant un membre, `+` signifie `public`, `-` `private`, `#` `protected` et `~` visible dans le package.
 
 ### Patrons de conception
 

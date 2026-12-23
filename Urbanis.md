@@ -162,6 +162,8 @@ Urbanis-Gestion-Game/
 │   ├── tilesets/                 <-- Tilesets (.tsx) : propriétés personnalisées des sols et des éléments
 │   └── tiles/                    <-- Images (.png) des tuiles
 │
+├── docs/                         <-- Diagrammes de classes du rapport (.png) et leur source Mermaid (.mmd)
+│
 ├── tools/
 │   └── tiles_generator.py        <-- Script Python (Pillow) qui a généré les images des bâtiments
 │

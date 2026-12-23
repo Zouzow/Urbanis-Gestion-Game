@@ -1,0 +1,81 @@
+%% Source of diagram_model.png. To change it: edit this file, open it in a Mermaid editor and export the PNG again.
+classDiagram
+    direction TB
+
+    class Observer {
+        <<interface>>
+        +update()
+    }
+    class Observable {
+        <<abstract>>
+        -List~Observer~ observers
+        +addObserver(Observer)
+        +removeObserver(Observer)
+        #notifyObservers()
+    }
+    class GameModel {
+        -int balance
+        -float timeSinceLastIncome
+        +construct(x, y, id) boolean
+        +destroyTopLayer(x, y) boolean
+        +advanceTime(deltaSeconds)
+        +canAfford(id) boolean
+        +canBuildAt(x, y, id) boolean
+        +isGoalReached() boolean
+    }
+    class GameSettings {
+        -String mapName
+        -int startingBalance
+        -float incomeInterval
+        -int goalBalance
+        +hasGoal() boolean
+    }
+    class GameMap {
+        -Tile[][] tiles
+        +isInside(x, y) boolean
+        +getTile(x, y) Tile
+        +getTotalIncome() long
+    }
+    class PluggableFactory {
+        -Map prototypes
+        +addPrototype(prototype)
+        +build(id) PlaceableElement
+        +getPrototypes() Collection
+    }
+    class Tile {
+        -String ground
+        -PlaceableElement[] layers
+        +canPlace(element) boolean
+        +place(element) boolean
+        +destroyTopLayer() boolean
+        +getIncome() int
+    }
+    class PlaceableElement {
+        <<abstract>>
+        -String id
+        -int price
+        -int targetLayer
+        -String requiredGround
+        -String requiredInfra
+        +getIncome() int
+        +canBePlacedOn(ground, infraId) boolean
+        +clone() PlaceableElement
+    }
+    class Infrastructure
+    class IncomeElement {
+        -int income
+        +getIncome() int
+    }
+    class NonIncomeElement
+
+    Observable o-- Observer
+    Observable <|-- GameModel
+    GameModel o-- GameSettings
+    GameModel o-- GameMap
+    GameModel o-- PluggableFactory
+    GameMap *-- Tile
+    Tile o-- PlaceableElement
+    PluggableFactory o-- PlaceableElement : prototypes
+    PlaceableElement <|-- Infrastructure
+    PlaceableElement <|-- IncomeElement
+    PlaceableElement <|-- NonIncomeElement
