@@ -17,7 +17,7 @@ Dépôt GitHub : <https://github.com/Zouzow/Urbanis-Gestion-Game>
 
 - **Le jeu** : un jeu de gestion de ville en vue isométrique. On construit sur une grille à trois couches (sol, infrastructure, construction), on dépense de l'or et on en gagne grâce aux bâtiments producteurs.
 - **Le moteur** : tout le contenu vient de Tiled (carte, sols, bâtiments, prix, revenus, règles de placement, réglages de la partie). Une nouvelle carte ou un nouveau bâtiment ne demande aucune ligne de Java. Une carte invalide est refusée avec un message qui dit quoi corriger.
-- **L'architecture** : MVC, avec un modèle en Java pur, testable sans fenêtre. Le projet compte 131 tests JUnit.
+- **L'architecture** : MVC, avec un modèle en Java pur, testable sans fenêtre. Le projet compte 137 tests JUnit.
 - **Les patrons du cours** : MVC, Observer (le modèle prévient les vues sans les connaître), Prototype et Pluggable Factory (chaque élément décrit dans Tiled devient un prototype, et chaque construction en est un clone).
 - **Lancer le jeu** : avec un JDK 21, `sh run.sh` (Linux, macOS) ou `run.bat` (Windows). Pour créer sa carte : `GUIDE_TILED.md`.
 - **La répartition** : Hugo 30 %, Enzo 25 %, Rémi 25 %, Marko 20 % (détail en section 3).
@@ -83,7 +83,7 @@ Nous avons développé ce projet avec l'aide d'outils d'IA, pour le code comme p
 **Le chargement**
 - La carte à jouer est choisie au lancement, sans recompiler.
 - Une carte invalide est refusée avec un message qui dit quoi corriger. Par exemple :
-  - une propriété manquante ;
+  - une propriété manquante, mal écrite ou en trop ;
   - une case de sol vide ;
   - un élément qui demande un sol ou une infrastructure inconnus ;
   - deux éléments avec le même identifiant ;
@@ -193,7 +193,7 @@ Le moteur suit le patron **MVC** du cours. Le code est dans `core/src/main/java/
 
 **Déroulement d'un clic.**
 1. Le contrôleur interroge d'abord le HUD, dessiné par-dessus la carte. Un clic sur un bouton choisit un élément, et un clic sur le HUD n'atteint jamais la carte.
-2. Sinon, il convertit la position du clic en case, avec la caméra et l'`IsometricProjection` qui servent à dessiner la carte : la case cliquée est donc toujours celle que l'on voit.
+2. Sinon, il demande à `IsometricMapView` la case affichée à cet endroit (`screenToGrid`). La vue la calcule avec la caméra et l'`IsometricProjection` qui lui servent à dessiner la carte : la case cliquée est donc toujours celle que l'on voit.
 3. Il appelle `model.construct(x, y, id)`.
 4. Le modèle applique les règles, débite l'or, puis appelle `notifyObservers()`.
 5. Les deux vues relisent l'état du modèle dans `update()`.
@@ -251,20 +251,20 @@ Nous n'avons pas ajouté d'autre patron : chacun de ceux-ci répond à un probl�
 
 ### Tests
 
-Le projet compte 131 tests JUnit (`./gradlew test`), rangés dans `core/src/test`, à part du code du jeu. Le modèle en a 98, faciles à écrire parce qu'il ne dépend pas de LibGDX et que le temps lui est donné en paramètre (`advanceTime`) :
+Le projet compte 137 tests JUnit (`./gradlew test`), rangés dans `core/src/test`, à part du code du jeu. Le modèle en a 100, faciles à écrire parce qu'il ne dépend pas de LibGDX et que le temps lui est donné en paramètre (`advanceTime`) :
 
 | Classe testée | Tests |
 | :-- | :-- |
 | `GameModel` | 44 |
-| `PlaceableElement` et ses sous-classes | 17 |
+| `PlaceableElement` et ses sous-classes | 19 |
 | `GameSettings` | 13 |
 | `PluggableFactory` | 11 |
 | `Tile` | 9 |
 | `GameMap` | 4 |
-| `TiledMapLoader` | 16 |
+| `TiledMapLoader` | 19 |
 | `HudView` | 7 |
 | `IsometricProjection` | 5 |
-| `GameController` | 5 |
+| `GameController` | 6 |
 
 Le loader, le contrôleur et le HUD ont besoin de LibGDX. Leurs tests utilisent `gdx-backend-headless`, qui fait fonctionner LibGDX sans fenêtre, avec une fausse carte graphique qui ne dessine rien. Ceux du loader chargent de petites cartes volontairement fausses et vérifient le message d'erreur. Le rendu à l'écran, lui, est vérifié à l'œil.
 
@@ -310,7 +310,7 @@ Les quatre objectifs de la section 1 sont atteints :
 1. **Extensible depuis Tiled.** Une carte, un sol ou un bâtiment s'ajoutent sans modifier le Java. Une carte invalide est refusée avec un message qui aide à la corriger.
 2. **Une POO simple.** Chaque notion du cours répond à un besoin du projet, et chaque classe applique ses propres règles.
 3. **Des patrons utiles.** MVC et Observer séparent le modèle de l'affichage, et la Pluggable Factory rend le jeu extensible. Prototype est aujourd'hui le moins nécessaire, comme expliqué en section 3.
-4. **Un code testé et documenté.** 131 tests couvrent le modèle, le loader, le contrôleur et une partie de la vue.
+4. **Un code testé et documenté.** 137 tests couvrent le modèle, le loader, le contrôleur et une partie de la vue.
 
 Le projet a aussi ses limites : `TiledMapLoader` reste la classe la plus longue, le dessin à l'écran n'est vérifié qu'à l'œil, et une partie ne peut pas être sauvegardée.
 

@@ -195,7 +195,7 @@ Urbanis-Gestion-Game/
 │   │   ├── HudView.java          <-- Affiche l'or, le menu de construction dynamique et les alertes
 │   │   ├── BuildButton.java      <-- Un bouton du menu de construction (prototype, icône, position, prix abordable ou non)
 │   │   ├── HudPainter.java       <-- Dessine les rectangles, bordures et textes du HUD, partagé par HudView et BuildButton
-│   │   └── IsometricProjection.java <-- Conversion case (x, y) <-> position dans le monde, partagée avec le contrôleur
+│   │   └── IsometricProjection.java <-- Conversion case (x, y) <-> position dans le monde, pour dessiner et pour cliquer
 │   │
 │   ├── controller/               <-- Entrées utilisateur
 │   │   └── GameController.java   <-- Clic souris -> coordonnées grille (x, y) -> appelle GameModel ; flèches et molette -> caméra
@@ -220,7 +220,7 @@ Urbanis-Gestion-Game/
 **Solution retenue :** c'est `Tile` qui range l'élément, à partir de sa couche cible.
 
 * `Tile` contient son sol (`String`, couche 0) et un tableau `PlaceableElement[] layers` de 2 cases : la couche 1 est rangée dans `layers[0]`, la couche 2 dans `layers[1]`. Une case `null` est une couche vide.
-* Le nombre de couches n'est écrit que dans `Tile`, sans constante `static`.
+* Dans `model`, le nombre de couches n'est écrit que dans `Tile`, sans constante `static`. `IsometricMapView` (3 couches à dessiner, sol compris) et `TiledMapLoader` (un calque Tiled par couche) en dépendent aussi : ajouter une couche demanderait de les modifier.
 * Le package `entity` ne connaît pas `Tile` et ne dépend d'aucun autre package.
 * `Tile` n'a pas de setter public : seules ses méthodes modifient les couches.
 
@@ -275,7 +275,7 @@ UrbanisGame ──> loader ──> model
 * `model` ne dépend d'aucun autre package et n'importe **rien** de LibGDX.
 * `loader`, `view` et `controller` dépendent de `model`, jamais l'inverse.
 * `view` ne fait que **lire** le modèle. Seul `controller` appelle les méthodes qui le modifient.
-* `controller` utilise aussi `view` : la vue de la carte (caméra et `IsometricProjection`) et le HUD (menu, messages de refus), comme dans le MVC du cours, où le contrôleur connaît sa vue. La vue, elle, ne connaît pas le contrôleur.
+* `controller` utilise aussi `view` : la vue de la carte (case sous un clic, caméra) et le HUD (menu, messages de refus), comme dans le MVC du cours, où le contrôleur connaît sa vue. La vue, elle, ne connaît pas le contrôleur.
 
 ## Contrat 1 : loader → reste du jeu (Enzo)
 
@@ -303,7 +303,7 @@ Une classe `final` qui implémente `Disposable` (LibGDX). Elle garde la `TiledMa
 | `PluggableFactory getFactory()` | la factory **créée et remplie par le loader** : `new PluggableFactory()`, puis un `addPrototype(...)` par élément du tileset. Pas de `Map` de prototypes à côté : la factory la contient déjà. |
 | `GameSettings getSettings()` | les réglages de la partie, lus dans les propriétés de la carte (voir ci-dessous) |
 | `Map<String, TextureRegion> getTextures()` | une texture par identifiant, en lecture seule : chaque sol (`"LAND"`, `"WATER"`…) et chaque élément (`getId()`) |
-| `int getTileWidth()`, `int getTileHeight()` | la taille d'une tuile en pixels, lue dans le calque de sol. Elle sert à la vue et au contrôleur pour passer de l'écran à la grille. |
+| `int getTileWidth()`, `int getTileHeight()` | la taille d'une tuile en pixels, lue dans le calque de sol. Elle sert à la vue pour passer de l'écran à la grille. |
 | `void dispose()` | libère la `TiledMap` et ses textures. Appelée **une seule fois**, par `UrbanisGame.dispose()`, à la fermeture du jeu. |
 
 ### Règles du loader
@@ -324,7 +324,8 @@ Une classe `final` qui implémente `Disposable` (LibGDX). Elle garde la `TiledMa
   * un calque de tuiles dont le nom n'est pas connu du jeu ou déjà utilisé, ou un groupe de calques : erreur, car des éléments disparaîtraient sans message ;
   * une carte infinie : erreur, car LibGDX plante en la lisant ;
   * un élément dont l'infrastructure exigée ne se construit pas sur le sol exigé : erreur, car le joueur ne pourrait jamais le construire ;
-  * une tuile dont l'`id` est `EMPTY`, mot réservé : erreur.
+  * une tuile dont l'`id` est `EMPTY`, mot réservé : erreur. `PlaceableElement` refuse aussi cet `id` ;
+  * une propriété que le jeu ne lit pas sur une tuile du jeu (faute de frappe comme `incomme`, ou `price` sur un sol) : erreur. Les champs intégrés de Tiled (`type`, `probability`, `terrain`), que LibGDX range avec les propriétés, sont acceptés.
 * Les messages désignent une tuile du tileset par **l'ID affiché par Tiled**. LibGDX numérote les tuiles de tous les tilesets à la suite (à partir du `firstgid` de chaque tileset) : le loader retire ce décalage.
 * Les réglages de la partie sont lus dans les **propriétés de la carte** (`tiledMap.getProperties()`), pas dans celles d'un calque. Une propriété manquante est une erreur. Leurs valeurs sont vérifiées par `GameSettings`, le loader n'a pas à le refaire.
 * **La case `(x, y)` du modèle est la case `(x, y)` de Tiled** : colonne `x`, ligne `y` comptée depuis le haut. `TmxMapLoader` range les lignes à l'envers (`getCell(x, 0)` est la **dernière** ligne de Tiled) : le loader lit donc la case du modèle `(x, y)` avec `getCell(x, hauteur - 1 - y)`.
@@ -417,7 +418,7 @@ La vue affiche le modèle et rien d'autre. Elle utilise LibGDX, mais ne contient
 | :-- | :-- |
 | `IsometricMapView` | Dessine la carte : le sol et les couches 1 et 2 de chaque case. Possède la caméra du monde. |
 | `HudView` | Dessine l'interface fixe : nom de la carte, or, objectif, menu de construction, message de refus. Possède la caméra de l'écran. |
-| `IsometricProjection` | Convertit une case `(x, y)` en position dans le monde, et l'inverse. Utilisée par la vue **et** par le contrôleur. |
+| `IsometricProjection` | Convertit une case `(x, y)` en position dans le monde, et l'inverse. Utilisée par `IsometricMapView` pour dessiner **et** pour retrouver la case sous un clic. |
 | `BuildButton` | Un bouton du menu de construction : son prototype, son icône, sa position et s'il est abordable. Il sait se dessiner et dire si un clic le touche. |
 | `HudPainter` | Dessine les rectangles, les bordures et les textes du HUD. Partagé par `HudView` et `BuildButton`, pour écrire ce code une seule fois. Possède la police et la texture d'un pixel. |
 
@@ -449,7 +450,7 @@ public void update()
 public void render(SpriteBatch batch)
 public void resize(int viewportWidth, int viewportHeight)
 public OrthographicCamera getCamera()
-public IsometricProjection getProjection()
+public GridPoint2 screenToGrid(int screenX, int screenY)
 public void moveCamera(float dx, float dy)
 public void zoomCamera(float amount)
 ```
@@ -461,7 +462,8 @@ public void zoomCamera(float amount)
   * les images des couches 1 et 2 sont posées avec leur coin bas-gauche sur celui du losange de la case.
   
   Règle des images, détaillée dans `GUIDE_TILED.md` (section 9) : 64 px de large ; pour un sol, la face du dessus occupe les 32 px du haut ; pour un élément, le bas de l'image est la pointe basse du losange (4 px plus haut pour un objet posé sur une dalle).
-* **`getCamera()`** sert au contrôleur pour convertir un clic avec `camera.unproject(...)`, avec exactement la caméra qui dessine la carte. Le constructeur centre la caméra sur la carte.
+* **`screenToGrid(screenX, screenY)`** renvoie la case affichée à ce point de l'écran, avec exactement la caméra et la projection qui dessinent la carte. Comme `getPrototypeIdAt` du HUD, elle prend les coordonnées d'écran de LibGDX : le contrôleur n'a rien à convertir. La case peut être hors de la carte.
+* **`getCamera()`** renvoie la caméra de la carte, pour les tests. Le constructeur la centre sur la carte.
 * Le constructeur vérifie la texture du sol de chaque case, des éléments déjà posés **et de tous les prototypes** (`model.getPrototypes()`) : une texture manquante est signalée au chargement, et non au moment où l'élément est construit.
 * **`moveCamera(dx, dy)`** déplace la caméra. Le décalage est multiplié par le zoom, pour que la carte défile à la même vitesse à l'écran quel que soit le zoom. Le centre de la caméra reste dans le rectangle qui entoure la carte : le joueur ne peut pas la perdre de vue.
 * **`zoomCamera(amount)`** ajoute `amount` au zoom, borné entre 0,5 (vue rapprochée) et 2 (vue éloignée).
@@ -515,10 +517,10 @@ public int getTileHeight()
 ## Contrat 4 : contrôleur (Hugo)
 
 * `GameController` (`controller`) hérite d'`InputAdapter` (LibGDX) et redéfinit `touchDown(screenX, screenY, pointer, button)` et `scrolled(amountX, amountY)`, au lieu d'implémenter toutes les méthodes d'`InputProcessor`.
-* Il connaît le modèle, le HUD et la vue de la carte (pour sa caméra et sa projection). Il retient l'élément choisi (son `id`, `null` au départ).
+* Il connaît le modèle, le HUD et la vue de la carte (pour la case sous un clic et pour la caméra). Il retient l'élément choisi (son `id`, `null` au départ).
 * **Clic gauche** :
   1. si `hud.getPrototypeIdAt(screenX, screenY)` renvoie un `id`, cet élément devient l'élément choisi, puis `hud.setSelectedElementId(id)`. Un clic sur le bouton de l'élément déjà choisi le désélectionne (`null`) ;
-  2. sinon, si un élément est choisi et que `hud.covers(screenX, screenY)` est faux : conversion du clic en point du monde avec `mapView.getCamera().unproject(...)`, puis en case avec `projection.worldToGrid(...)`, puis `model.construct(x, y, id)`. En cas de succès, `hud.clearMessage()` ; en cas de refus, `hud.showRefusalFor(x, y, id)` ;
+  2. sinon, si un élément est choisi et que `hud.covers(screenX, screenY)` est faux : conversion du clic en case avec `mapView.screenToGrid(screenX, screenY)`, puis `model.construct(x, y, id)`. En cas de succès, `hud.clearMessage()` ; en cas de refus, `hud.showRefusalFor(x, y, id)` ;
   3. sinon (aucun élément choisi, ou clic sur la barre du haut), le clic est ignoré.
 * **Clic droit** : ignoré si `hud.covers(screenX, screenY)` est vrai. Sinon, conversion du clic en case de la même façon, puis `model.destroyTopLayer(x, y)`. Un refus (rien à détruire) n'affiche rien.
 * **Flèches** : `update(deltaSeconds)`, appelée à chaque image par `UrbanisGame`, regarde quelles flèches sont enfoncées et appelle `mapView.moveCamera(dx, dy)`. La distance est proportionnelle au temps écoulé : la carte défile tant que la touche est enfoncée, à la même vitesse quelle que soit la fréquence d'affichage.
