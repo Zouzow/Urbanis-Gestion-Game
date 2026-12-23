@@ -56,8 +56,8 @@ public final class TiledMapLoader {
      * Loads a Tiled map and turns it into the objects of the game.
      * <p>
      * The ground layer is required and every one of its cells must hold a ground. The
-     * infrastructure and construction layers are optional: a layer missing from the map is
-     * ignored. The elements painted in them are placed for free when the game starts, and must
+     * infrastructure and construction layers are optional, but a tile layer with any other name
+     * is refused. The elements painted in them are placed for free when the game starts, and must
      * follow the same placement rules as a construction made by the player.
      * <p>
      * If loading fails, the map is released before the exception is thrown.
@@ -84,6 +84,7 @@ public final class TiledMapLoader {
         TiledMap tiledMap = loadRawMap(filePath);
         try {
             checkOrientation(tiledMap);
+            checkTileLayerNames(tiledMap, List.of(groundLayerName, infrastructureLayerName, constructionLayerName));
             GameSettings settings = parseGameSettings(tiledMap.getProperties());
             PluggableFactory factory = new PluggableFactory();
             Map<String, TextureRegion> textures = new HashMap<>();
@@ -136,6 +137,20 @@ public final class TiledMapLoader {
             throw new IllegalArgumentException(
                 "The map must be isometric, but its orientation is '" + orientation
                     + "' (Map > Map Properties > Orientation in Tiled).");
+        }
+    }
+
+    /**
+     * Checks that every tile layer has a name known by the game. Without this check, a typing
+     * mistake in the name of an optional layer would make its elements disappear without a message.
+     */
+    private void checkTileLayerNames(TiledMap tiledMap, List<String> knownNames) {
+        for (TiledMapTileLayer layer : tiledMap.getLayers().getByType(TiledMapTileLayer.class)) {
+            if (!knownNames.contains(layer.getName())) {
+                throw new IllegalArgumentException(
+                    "Unknown tile layer '" + layer.getName() + "': the tile layers must be named "
+                        + String.join(", ", knownNames) + " (lower and upper case matter).");
+            }
         }
     }
 
@@ -197,6 +212,10 @@ public final class TiledMapLoader {
         String context = tileContext + " ('" + id + "')";
         if (!hasLayer) {
             throw new IllegalArgumentException("Missing property 'layer' on " + context + ".");
+        }
+        if ("EMPTY".equals(id)) {
+            throw new IllegalArgumentException(
+                "The " + context + " uses a reserved id: EMPTY means that layer 1 is empty.");
         }
         // Grounds and elements share the texture map, so an id must be unique across all of them.
         if (textures.containsKey(id)) {

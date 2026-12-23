@@ -68,11 +68,12 @@ public final class GameMap {
 
     /**
      * Computes the total gold income generated across all tiles on the map.
+     * A {@code long}, because the sum of many large incomes may not fit in an {@code int}.
      *
      * @return total income per economic cycle
      */
-    public int getTotalIncome() {
-        int total = 0;
+    public long getTotalIncome() {
+        long total = 0;
         for (int x = 0; x < width; x++) {
             for (int y = 0; y < height; y++) {
                 total += tiles[x][y].getIncome();

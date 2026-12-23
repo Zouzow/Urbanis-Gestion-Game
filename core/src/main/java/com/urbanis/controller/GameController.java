@@ -16,6 +16,7 @@ import java.util.Objects;
  * <p>
  * A left click on a build button selects that element; a left click on the map builds the
  * selected element there. A right click destroys the top layer of the clicked tile.
+ * A click on the HUD never reaches the map behind it.
  * The arrow keys move the map and the mouse wheel zooms in and out.
  * The controller applies no game rule itself: the model decides whether an action is allowed,
  * and the {@link HudView} asks the model why a construction was refused.
@@ -54,7 +55,7 @@ public final class GameController extends InputAdapter {
      * @param screenY the y coordinate of the click, in window pixels (counted from the top)
      * @param pointer the pointer index, unused with a mouse
      * @param button  the mouse button that was pressed
-     * @return {@code true} if the click was handled, {@code false} for any other button
+     * @return {@code true} if the click was handled, {@code false} if it had no effect
      */
     @Override
     public boolean touchDown(int screenX, int screenY, int pointer, int button) {
@@ -74,7 +75,7 @@ public final class GameController extends InputAdapter {
             selectElement(clickedId);
             return true;
         }
-        if (selectedElementId == null) {
+        if (selectedElementId == null || hud.covers(screenX, screenY)) {
             return false;
         }
         GridPoint2 cell = toGrid(screenX, screenY);
@@ -87,6 +88,9 @@ public final class GameController extends InputAdapter {
     }
 
     private boolean handleRightClick(int screenX, int screenY) {
+        if (hud.covers(screenX, screenY)) {
+            return false;
+        }
         GridPoint2 cell = toGrid(screenX, screenY);
         model.destroyTopLayer(cell.x, cell.y);
         return true;

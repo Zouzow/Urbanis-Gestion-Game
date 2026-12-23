@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -322,6 +323,29 @@ class GameModelTest {
         model.advanceTime(0f);
 
         Assertions.assertEquals(100, model.getBalance());
+    }
+
+    @Test
+    void aTinyIncomeIntervalDoesNotFreezeTheGame() {
+        GameModel fastModel = new GameModel(new GameMap(new Tile[][] {{new Tile("LAND")}}), factory,
+            new GameSettings("Test", 100, 1e-10f, 0));
+
+        Assertions.assertTimeoutPreemptively(Duration.ofSeconds(2), () -> fastModel.advanceTime(0.016f));
+    }
+
+    @Test
+    void theBalanceStopsAtTheLargestIntegerInsteadOfBecomingNegative() {
+        factory.addPrototype(new IncomeElement("MINT", 0, "LAND", "EMPTY", 2_000_000_000));
+        Assertions.assertTrue(model.construct(0, 0, "MINT"));
+        Assertions.assertTrue(model.construct(1, 0, "MINT"));
+
+        model.advanceTime(interval);
+        Assertions.assertEquals(Integer.MAX_VALUE, model.getBalance());
+
+        int updatesBefore = observer.updates;
+        model.advanceTime(interval);
+        Assertions.assertEquals(Integer.MAX_VALUE, model.getBalance());
+        Assertions.assertEquals(updatesBefore, observer.updates);
     }
 
     @Test

@@ -96,8 +96,8 @@ public class GameModel extends Observable {
      * <p>
      * Each time the income interval of the settings has elapsed, the balance increases by the
      * income of the whole map. The time left over is kept for the next payment, so that the
-     * payments stay regular whatever the duration of the frames. Observers are notified once
-     * per call, and only if the balance changed.
+     * payments stay regular whatever the duration of the frames. The balance never goes above
+     * {@link Integer#MAX_VALUE}. Observers are notified once per call, and only if the balance changed.
      *
      * @param deltaSeconds the time elapsed since the previous call, in seconds
      * @throws IllegalArgumentException if {@code deltaSeconds} is negative, infinite or not a number
@@ -109,15 +109,16 @@ public class GameModel extends Observable {
                 "deltaSeconds must be a positive, finite number of seconds, got: " + deltaSeconds);
         }
         timeSinceLastIncome += deltaSeconds;
-        int earned = 0;
-        // A loop, because a long frame can cover several intervals. It always ends,
-        // since GameSettings guarantees a strictly positive interval.
-        while (timeSinceLastIncome >= settings.getIncomeInterval()) {
-            timeSinceLastIncome -= settings.getIncomeInterval();
-            earned += map.getTotalIncome();
-        }
-        if (earned > 0) {
-            balance += earned;
+        // A long frame can cover several intervals. They are counted with a division, because
+        // a loop would freeze the game if the interval set in Tiled were extremely short.
+        double interval = settings.getIncomeInterval();
+        double payments = Math.floor(timeSinceLastIncome / interval);
+        timeSinceLastIncome = (float) Math.max(0, timeSinceLastIncome - payments * interval);
+
+        // Capped, because an int that goes past its largest value becomes negative.
+        int newBalance = (int) Math.min(Integer.MAX_VALUE, balance + payments * map.getTotalIncome());
+        if (newBalance != balance) {
+            balance = newBalance;
             notifyObservers();
         }
     }

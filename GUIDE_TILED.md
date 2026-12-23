@@ -99,7 +99,7 @@ Placer ces calques au-dessus de `ground` dans le panneau *Layers*, pour que l'ap
 
 Les éléments peints dans ces calques sont posés **gratuitement** au lancement, mais ils suivent **les mêmes règles** qu'une construction du joueur. Une maison dans `construction` doit donc avoir un béton à la même case dans `infrastructure`, sur un sol `LAND`. Sinon, le jeu refuse la carte et dit quelle case corriger.
 
-Si ces calques n'existent pas, la partie commence sans aucune construction. Tout autre calque (calque d'objets, calque d'image, calque de tuiles avec un autre nom) est ignoré par le jeu.
+Si ces calques n'existent pas, la partie commence sans aucune construction. Un calque **de tuiles** qui porte un autre nom est refusé, pour qu'une faute de frappe (`Infrastructure` au lieu de `infrastructure`) ne fasse pas disparaître ses éléments sans prévenir. Les autres calques (objets, image, groupe) sont ignorés par le jeu.
 
 ## 5. Lancer la carte
 
@@ -214,7 +214,7 @@ Les images fournies ont été générées par le script `tools/tiles_generator.p
 Quelques règles à connaître :
 
 - les noms de propriétés et les valeurs respectent les majuscules et les minuscules (`LAND` n'est pas `Land`) ;
-- `EMPTY` est un mot réservé : il désigne une couche 1 vide et ne doit pas servir d'`id` ;
+- `EMPTY` est un mot réservé : il désigne une couche 1 vide. Une tuile qui a cet `id` est refusée ;
 - un `id` court (une dizaine de lettres) s'affiche en entier dans le menu, un `id` plus long y est raccourci avec « ... » ;
 - le type déclaré dans Tiled importe peu : le jeu lit la valeur et refuse avec un message clair une valeur qui n'est pas un nombre là où il en faut un.
 
@@ -280,7 +280,8 @@ Les messages désignent les tuiles et les cases avec les numéros affichés par 
 | `Missing property 'mapName' on the map` (ou une autre) | Réglage de la partie manquant | Section 3 |
 | `startingBalance cannot be negative`, `goalBalance cannot be negative` | Valeur négative | Mettre 0 ou plus |
 | `incomeInterval must be a strictly positive number` | `incomeInterval` à 0 ou négatif | Mettre une durée en secondes, par exemple `2` |
-| `The map has no tile layer named 'ground'` | Calque de sol absent ou mal nommé | Renommer le calque en `ground` |
+| `Unknown tile layer 'X'` | Calque de tuiles mal nommé | Le renommer en `ground`, `infrastructure` ou `construction`, en minuscules, ou le supprimer |
+| `The map has no tile layer named 'ground'` | Calque de sol absent | Ajouter un calque de tuiles `ground` |
 | `The cell (x, y) of layer 'ground' is empty` | Case sans sol | Peindre un sol sur cette case |
 | `... which is not a ground (its 'layer' is not 0)` | Élément peint dans le calque `ground` | Le déplacer dans `infrastructure` ou `construction` |
 | `... contains a tile without an 'id' property` | Tuile sans `id` peinte dans un calque du jeu | Ajouter l'`id`, ou effacer la tuile |
@@ -289,6 +290,7 @@ Les messages désignent les tuiles et les cases avec les numéros affichés par 
 | `... an integer is expected, got …` | Valeur qui n'est pas un nombre entier | Écrire un entier : `100`, pas `cent` ni `100.5` |
 | `Property 'layer' … expected 0 (ground), 1 (infrastructure) or 2 (construction)` | `layer` invalide | Mettre 0, 1 ou 2 |
 | `... uses an id that another tile already uses` | Deux tuiles avec le même `id` | Donner un `id` unique à chacune |
+| `... uses a reserved id` | Tuile dont l'`id` est `EMPTY` | Choisir un autre `id` |
 | `... has no image` | Tuile sans image | Utiliser un tileset *Collection of Images* |
 | `Property 'income' … an infrastructure (layer 1) never earns gold` | `income` sur une infrastructure | Supprimer la propriété ou la mettre à 0 |
 | `Property 'requiredInfra' … an infrastructure (layer 1) is always built on an empty layer 1` | `requiredInfra` sur une infrastructure | Supprimer la propriété ou la mettre à `EMPTY` |
