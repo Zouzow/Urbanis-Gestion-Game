@@ -198,6 +198,15 @@ public final class HudView implements Observer, Disposable {
     }
 
     /**
+     * Returns the refusal alert being displayed. Only visible in the package, for the tests.
+     *
+     * @return the message, or {@code null} if there is none
+     */
+    String getStatusMessage() {
+        return statusMessage;
+    }
+
+    /**
      * Hides the current refusal alert immediately.
      */
     public void clearMessage() {
