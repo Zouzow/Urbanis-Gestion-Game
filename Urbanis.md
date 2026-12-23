@@ -318,7 +318,9 @@ Une classe `final` qui implémente `Disposable` (LibGDX). Elle garde la `TiledMa
   * un élément qui demande une infrastructure inconnue (ni `EMPTY`, ni l'`id` d'une infrastructure de couche 1) : erreur ;
   * dans les calques des couches 1 et 2 : une tuile de la mauvaise couche, ou un élément qui ne peut pas être posé sur sa case : erreur ;
   * une carte qui n'est pas isométrique : erreur ;
-  * un calque de tuiles dont le nom n'est pas connu du jeu : erreur, car ses éléments disparaîtraient sans message ;
+  * un calque de tuiles dont le nom n'est pas connu du jeu ou déjà utilisé, ou un groupe de calques : erreur, car des éléments disparaîtraient sans message ;
+  * une carte infinie : erreur, car LibGDX plante en la lisant ;
+  * un élément dont l'infrastructure exigée ne se construit pas sur le sol exigé : erreur, car le joueur ne pourrait jamais le construire ;
   * une tuile dont l'`id` est `EMPTY`, mot réservé : erreur.
 * Les messages désignent une tuile du tileset par **l'ID affiché par Tiled**. LibGDX numérote les tuiles de tous les tilesets à la suite (à partir du `firstgid` de chaque tileset) : le loader retire ce décalage.
 * Les réglages de la partie sont lus dans les **propriétés de la carte** (`tiledMap.getProperties()`), pas dans celles d'un calque. Une propriété manquante est une erreur. Leurs valeurs sont vérifiées par `GameSettings`, le loader n'a pas à le refaire.

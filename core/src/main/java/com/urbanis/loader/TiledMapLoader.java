@@ -1,8 +1,10 @@
 package com.urbanis.loader;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.Texture.TextureFilter;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.maps.MapGroupLayer;
 import com.badlogic.gdx.maps.MapProperties;
 import com.badlogic.gdx.maps.tiled.TiledMap;
 import com.badlogic.gdx.maps.tiled.TiledMapTile;
@@ -10,6 +12,8 @@ import com.badlogic.gdx.maps.tiled.TiledMapTileLayer;
 import com.badlogic.gdx.maps.tiled.TiledMapTileSet;
 import com.badlogic.gdx.maps.tiled.TmxMapLoader;
 import com.badlogic.gdx.utils.GdxRuntimeException;
+import com.badlogic.gdx.utils.SerializationException;
+import com.badlogic.gdx.utils.XmlReader;
 import com.urbanis.model.GameSettings;
 import com.urbanis.model.entity.IncomeElement;
 import com.urbanis.model.entity.Infrastructure;
@@ -57,7 +61,7 @@ public final class TiledMapLoader {
      * <p>
      * The ground layer is required and every one of its cells must hold a ground. The
      * infrastructure and construction layers are optional, but a tile layer with any other name
-     * is refused. The elements painted in them are placed for free when the game starts, and must
+     * is refused, as well as a group of layers. The elements painted in them are placed for free when the game starts, and must
      * follow the same placement rules as a construction made by the player.
      * <p>
      * If loading fails, the map is released before the exception is thrown.
@@ -84,18 +88,17 @@ public final class TiledMapLoader {
         TiledMap tiledMap = loadRawMap(filePath);
         try {
             checkOrientation(tiledMap);
-            checkTileLayerNames(tiledMap, List.of(groundLayerName, infrastructureLayerName, constructionLayerName));
+            checkLayers(tiledMap, List.of(groundLayerName, infrastructureLayerName, constructionLayerName));
             GameSettings settings = parseGameSettings(tiledMap.getProperties());
             PluggableFactory factory = new PluggableFactory();
             Map<String, TextureRegion> textures = new HashMap<>();
             Set<String> availableGrounds = new HashSet<>();
-            Set<String> availableInfras = new HashSet<>();
 
-            parseTilesets(tiledMap, factory, textures, availableGrounds, availableInfras);
+            parseTilesets(tiledMap, factory, textures, availableGrounds);
 
             TiledMapTileLayer groundLayer = resolveTileLayer(tiledMap, groundLayerName);
             GameMap gameMap = buildGameMap(groundLayer, groundLayerName, availableGrounds);
-            validatePrototypeRequirements(factory, availableGrounds, availableInfras);
+            validatePrototypeRequirements(factory, availableGrounds);
 
             // Layer 1 first, because the elements of layer 2 may need an infrastructure below them.
             populateLayer(tiledMap, gameMap, factory, infrastructureLayerName, 1);
@@ -116,18 +119,31 @@ public final class TiledMapLoader {
         if (filePath == null || filePath.isBlank()) {
             throw new IllegalArgumentException("Map file path cannot be null or blank.");
         }
-        if (!Gdx.files.internal(filePath).exists()) {
+        FileHandle file = Gdx.files.internal(filePath);
+        if (!file.exists()) {
             throw new IllegalArgumentException("Map file not found in assets/: " + filePath);
         }
         try {
+            checkNotInfinite(file);
             return tmxMapLoader.load(filePath, parameters);
-        } catch (GdxRuntimeException e) {
-            throw new IllegalStateException("Failed to load Tiled map: " + filePath, e);
+        } catch (GdxRuntimeException | SerializationException e) {
+            throw new IllegalStateException("Failed to load Tiled map: " + filePath + " (" + e.getMessage() + ")", e);
         } catch (NumberFormatException e) {
             // LibGDX converts the properties typed int or float in Tiled itself, before this loader reads them.
             throw new IllegalArgumentException("Failed to load Tiled map: " + filePath
                 + ": a property declared as int or float in Tiled holds a value that is not a number ("
                 + e.getMessage() + ").", e);
+        }
+    }
+
+    /**
+     * Refuses an infinite map before LibGDX loads it, because LibGDX crashes on it without
+     * saying why.
+     */
+    private void checkNotInfinite(FileHandle file) {
+        if ("1".equals(new XmlReader().parse(file).getAttribute("infinite", "0"))) {
+            throw new IllegalArgumentException(
+                "The map must not be infinite: uncheck Map > Map Properties > Infinite in Tiled.");
         }
     }
 
@@ -141,15 +157,24 @@ public final class TiledMapLoader {
     }
 
     /**
-     * Checks that every tile layer has a name known by the game. Without this check, a typing
-     * mistake in the name of an optional layer would make its elements disappear without a message.
+     * Checks that every tile layer has a name known by the game, used only once, and is not inside
+     * a group. Otherwise, the elements of the layer would disappear without a message.
      */
-    private void checkTileLayerNames(TiledMap tiledMap, List<String> knownNames) {
+    private void checkLayers(TiledMap tiledMap, List<String> knownNames) {
+        for (MapGroupLayer group : tiledMap.getLayers().getByType(MapGroupLayer.class)) {
+            throw new IllegalArgumentException(
+                "The game does not read groups of layers: move the layers out of the group '" + group.getName() + "'.");
+        }
+        Set<String> usedNames = new HashSet<>();
         for (TiledMapTileLayer layer : tiledMap.getLayers().getByType(TiledMapTileLayer.class)) {
             if (!knownNames.contains(layer.getName())) {
                 throw new IllegalArgumentException(
                     "Unknown tile layer '" + layer.getName() + "': the tile layers must be named "
                         + String.join(", ", knownNames) + " (lower and upper case matter).");
+            }
+            if (!usedNames.add(layer.getName())) {
+                throw new IllegalArgumentException(
+                    "Several tile layers have the same name '" + layer.getName() + "': keep only one.");
             }
         }
     }
@@ -168,8 +193,7 @@ public final class TiledMapLoader {
         TiledMap tiledMap,
         PluggableFactory factory,
         Map<String, TextureRegion> textures,
-        Set<String> availableGrounds,
-        Set<String> availableInfras
+        Set<String> availableGrounds
     ) {
         for (TiledMapTileSet tileSet : tiledMap.getTileSets()) {
             // LibGDX numbers the tiles of all tilesets together, starting at "firstgid";
@@ -184,7 +208,7 @@ public final class TiledMapLoader {
 
             for (TiledMapTile tile : sortedTiles) {
                 String context = "tile " + (tile.getId() - firstGid) + " of tileset '" + tileSet.getName() + "'";
-                parseTile(tile, context, factory, textures, availableGrounds, availableInfras);
+                parseTile(tile, context, factory, textures, availableGrounds);
             }
         }
     }
@@ -194,8 +218,7 @@ public final class TiledMapLoader {
         String tileContext,
         PluggableFactory factory,
         Map<String, TextureRegion> textures,
-        Set<String> availableGrounds,
-        Set<String> availableInfras
+        Set<String> availableGrounds
     ) {
         MapProperties props = tile.getProperties();
         String id = resolveId(props);
@@ -233,9 +256,6 @@ public final class TiledMapLoader {
             return;
         }
         factory.addPrototype(createPrototype(id, layer, props, context));
-        if (layer == 1) {
-            availableInfras.add(id);
-        }
     }
 
     private PlaceableElement createPrototype(String id, int layer, MapProperties props, String context) {
@@ -343,8 +363,7 @@ public final class TiledMapLoader {
 
     private void validatePrototypeRequirements(
         PluggableFactory factory,
-        Set<String> availableGrounds,
-        Set<String> availableInfras
+        Set<String> availableGrounds
     ) {
         for (PlaceableElement element : factory.getPrototypes()) {
             String requiredGround = element.getRequiredGround();
@@ -353,12 +372,40 @@ public final class TiledMapLoader {
                     "Element '" + element.getId() + "' requires an unknown ground: " + requiredGround);
             }
             String requiredInfra = element.getRequiredInfra();
-            if (!"EMPTY".equals(requiredInfra) && !availableInfras.contains(requiredInfra)) {
-                throw new IllegalArgumentException(
-                    "Element '" + element.getId()
-                        + "' requires an unknown infrastructure: " + requiredInfra);
+            if (!"EMPTY".equals(requiredInfra)) {
+                checkInfrastructure(element, findInfrastructure(factory, requiredInfra));
             }
         }
+    }
+
+    /**
+     * Checks that the infrastructure required by an element exists and is built on the same ground.
+     * Otherwise, the player would see the element in the menu but could never build it.
+     */
+    private void checkInfrastructure(PlaceableElement element, PlaceableElement infrastructure) {
+        if (infrastructure == null) {
+            throw new IllegalArgumentException(
+                "Element '" + element.getId()
+                    + "' requires an unknown infrastructure: " + element.getRequiredInfra());
+        }
+        if (!infrastructure.getRequiredGround().equals(element.getRequiredGround())) {
+            throw new IllegalArgumentException(
+                "Element '" + element.getId() + "' can never be built: it requires the ground "
+                    + element.getRequiredGround() + ", but " + infrastructure.getId()
+                    + " is built on " + infrastructure.getRequiredGround() + ".");
+        }
+    }
+
+    /**
+     * Returns the element of layer 1 with the given identifier, or {@code null} if there is none.
+     */
+    private PlaceableElement findInfrastructure(PluggableFactory factory, String id) {
+        for (PlaceableElement element : factory.getPrototypes()) {
+            if (element.getTargetLayer() == 1 && element.getId().equals(id)) {
+                return element;
+            }
+        }
+        return null;
     }
 
     /**
