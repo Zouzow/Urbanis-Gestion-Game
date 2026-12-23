@@ -42,7 +42,7 @@ Nous avons choisi un **jeu de gestion de ville en vue isométrique**, inspiré d
 | :-- | :-- | :-- |
 | Java | 21 | Langage du projet |
 | LibGDX | 1.14.2 | Fenêtre, affichage, entrées souris, lecture des cartes `.tmx` |
-| Tiled | **[À COMPLÉTER : version]** | Création des cartes et du tileset |
+| Tiled | 1.12.2 | Création des cartes et du tileset |
 | Gradle | 9.9.2 (wrapper) | Compilation, tests, lancement |
 | JUnit | 6.1.3 | Tests unitaires du modèle |
 | Git et GitHub | — | Versions, une branche par fonctionnalité, pull requests relues |
@@ -257,7 +257,7 @@ classDiagram
     class NonIncomeElement
 
     class TiledMapLoader {
-        +load(filePath, groundLayerName) MapLoadResult
+        +load(filePath, groundLayer, infrastructureLayer, constructionLayer) MapLoadResult
     }
     class MapLoadResult
 
@@ -346,7 +346,7 @@ Nous n'avons pas ajouté d'autre patron : chacun de ceux-ci répond à un probl�
 | **L'objet applique ses propres règles** | `PlaceableElement.canBePlacedOn` vérifie le sol et l'infrastructure. `Tile.canPlace` vérifie les couches. `GameSettings` vérifie ses valeurs dans son constructeur. `GameModel` ne fait que coordonner, et ajoute ce qui n'appartient à personne d'autre : l'or et le temps. |
 
 **Choix volontaires**
-- Aucun `enum` ni `static`, en dehors du `main` du lanceur : les sols et les identifiants sont des `String` venus de Tiled. C'est justement ce qui permet d'ajouter un sol ou un bâtiment sans modifier le Java.
+- Aucun `enum` ni `static` dans notre code. Les seules exceptions sont dans le module `lwjgl3`, généré par gdx-liftoff : le `main` du lanceur et sa configuration, et `StartupHelper`, que nous n'avons pas modifié. Les sols et les identifiants sont des `String` venus de Tiled. C'est justement ce qui permet d'ajouter un sol ou un bâtiment sans modifier le Java.
 - Pas de `record` : nous avons préféré des classes classiques, avec attributs privés, constructeur qui vérifie les paramètres et getters.
 
 ### Tests
@@ -381,14 +381,14 @@ Le loader n'a pas de test automatique : `TmxMapLoader` charge des textures, ce q
 
 ### Répartition des tâches
 
-> **[À COMPLÉTER PAR CHACUN : une estimation honnête des heures ou du pourcentage. Le prof précise que ça n'a pas forcément d'impact sur la note, mais que ça doit être juste.]**
+Les pourcentages sont une estimation approximative de la part de chacun dans le travail total.
 
-| Membre | Contributions au code Java | Autres contributions | Temps estimé |
+| Membre | Contributions au code Java | Autres contributions | Part du travail |
 | :-- | :-- | :-- | :-- |
-| Hugo DEVILLE | `PluggableFactory`, `GameSettings`, `GameModel` (avec leurs tests), `GameController`, assemblage dans `UrbanisGame` ; retouches des entités (`canBePlacedOn`, vérifications des paramètres) | Architecture et contrats entre les parties (`Urbanis.md`), relecture des pull requests, corrections du loader et du tileset, `GUIDE_TILED.md`, scripts de lancement, README, rapport | **[À COMPLÉTER]** |
-| Enzo BERMOND | `Tile`, `GameMap`, `TiledMapLoader`, `MapLoadResult` | Carte et tileset Tiled, images des bâtiments et leur script (`tools/tiles_generator.py`) | **[À COMPLÉTER]** |
-| Rémi RECAYTE | `Observable`, `Observer`, `PlaceableElement`, `Infrastructure`, `IncomeElement`, `NonIncomeElement` (avec leurs tests), `IsometricProjection`, `IsometricMapView`, `HudView` | **[À COMPLÉTER]** | **[À COMPLÉTER]** |
-| Marko GABEL | **[À COMPLÉTER : contribution au code Java obligatoire]** | **[À COMPLÉTER]** | **[À COMPLÉTER]** |
+| Hugo DEVILLE | `PluggableFactory`, `GameSettings`, `GameModel` (avec leurs tests), `GameController`, assemblage dans `UrbanisGame` ; retouches des entités (`canBePlacedOn`, vérifications des paramètres) | Architecture et contrats entre les parties (`Urbanis.md`), relecture des pull requests, corrections du loader et du tileset, `GUIDE_TILED.md`, scripts de lancement, README, rapport | 30 % |
+| Enzo BERMOND | `Tile`, `GameMap`, `TiledMapLoader`, `MapLoadResult` | Carte et tileset Tiled, images des bâtiments et leur script (`tools/tiles_generator.py`) | 25 % |
+| Rémi RECAYTE | `Observable`, `Observer`, `PlaceableElement`, `Infrastructure`, `IncomeElement`, `NonIncomeElement` (avec leurs tests), `IsometricProjection`, `IsometricMapView`, `HudView` | **[À COMPLÉTER]** | 25 % |
+| Marko GABEL | Déplacement et zoom de la caméra (`moveCamera`, `zoomCamera` dans `IsometricMapView`, flèches et molette dans `GameController`) | **[À COMPLÉTER]** | 20 % |
 
 **Organisation**
 - Une branche par fonctionnalité, fusionnée dans `main` par une pull request relue.
@@ -429,7 +429,8 @@ Le loader n'a pas de test automatique : `TmxMapLoader` charge des textures, ce q
 - Documentation de LibGDX : <https://libgdx.com/wiki/>
 - Documentation de Tiled : <https://doc.mapeditor.org/>
 - gdx-liftoff, générateur de projets LibGDX : <https://github.com/libgdx/gdx-liftoff>
-- Images des bâtiments, du béton et du pont : générées par notre script `tools/tiles_generator.py` (bibliothèque Pillow : <https://python-pillow.org/>). **[À COMPLÉTER avec Enzo : origine de `land_tile.png` et `water_tile.png`]**
+- Images des bâtiments, du béton et du pont : générées par notre script `tools/tiles_generator.py` (bibliothèque Pillow : <https://python-pillow.org/>).
+- Images des sols (`land_tile.png`, `water_tile.png`) : générées par un script Python écrit avec l'aide d'une IA.
 - Cours de programmation orientée objet et de patrons de conception (CM8, CM9 et supports « patrons de création, comportementaux, structurels et hybrides »)
 - **[À COMPLÉTER : tutoriels ou articles utilisés par chacun]**
 
