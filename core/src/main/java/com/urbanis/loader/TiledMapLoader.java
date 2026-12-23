@@ -122,6 +122,11 @@ public final class TiledMapLoader {
             return tmxMapLoader.load(filePath, parameters);
         } catch (GdxRuntimeException e) {
             throw new IllegalStateException("Failed to load Tiled map: " + filePath, e);
+        } catch (NumberFormatException e) {
+            // LibGDX converts the properties typed int or float in Tiled itself, before this loader reads them.
+            throw new IllegalArgumentException("Failed to load Tiled map: " + filePath
+                + ": a property declared as int or float in Tiled holds a value that is not a number ("
+                + e.getMessage() + ").", e);
         }
     }
 

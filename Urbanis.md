@@ -167,7 +167,7 @@ Pour le moment on n'en ajoute pas plus pour que ca soit pas trop le bordel
 
 ## Architecture du projet
 
-Arborescence du dépôt. `GUIDE_TILED.md` reste à écrire.
+Arborescence du dépôt.
 
 ```text
 Urbanis-Gestion-Game/
@@ -252,7 +252,7 @@ Conséquences directes, sans cas particulier dans le code :
 
 ## Choisir la classe à créer dans `TiledMapLoader`
 
-À documenter clairement dans `GUIDE_TILED.md` : le loader choisit la classe à instancier selon les propriétés de la tuile dans le `.tsx`.
+Documenté dans `GUIDE_TILED.md` (section 10) : le loader choisit la classe à instancier selon les propriétés de la tuile dans le `.tsx`.
 - Si layer == 1 -> new Infrastructure(...)
 - Si layer == 2 et income > 0 -> new IncomeElement(...)
 - Si layer == 2 et income == 0 -> new NonIncomeElement(...)
@@ -269,7 +269,7 @@ Cette section fixe ce que chaque partie fournit aux autres, pour que chacun puis
 | Factory | `model/factory` | Hugo |
 | Grille (`Tile`, `GameMap`) | `model/grid` | Enzo |
 | Modèle de jeu (`GameModel`, `GameSettings`) | `model` | Hugo |
-| Loader et contrat Tiled (`GUIDE_TILED.md`) | `loader` | Enzo |
+| Loader et contrat Tiled | `loader` | Enzo (`GUIDE_TILED.md` : Hugo) |
 | Vue (carte et HUD) | `view` | Rémi |
 | Contrôleur | `controller` | Hugo |
 | Assemblage (`UrbanisGame`) et lanceur | `com.urbanis`, `lwjgl3` | Hugo |
@@ -467,7 +467,7 @@ public void zoomCamera(float amount)
   * le sol est un cube plus haut que le losange d'une case (64×48 pour des cases de 64×32). Il est **descendu** de la différence de hauteur, pour que sa face du dessus coïncide exactement avec le losange de la case : un clic sur la face visible tombe ainsi sur la bonne case ;
   * les images des couches 1 et 2 sont posées avec leur coin bas-gauche sur celui du losange de la case.
   
-  La règle que doivent suivre les images (taille, position de la base) est **à fixer** et à écrire dans `GUIDE_TILED.md`.
+  Règle des images, détaillée dans `GUIDE_TILED.md` (section 9) : 64 px de large ; pour un sol, la face du dessus occupe les 32 px du haut ; pour un élément, le bas de l'image est la pointe basse du losange (4 px plus haut pour un objet posé sur une dalle).
 * **`getCamera()`** sert au contrôleur pour convertir un clic avec `camera.unproject(...)`, avec exactement la caméra qui dessine la carte. Le constructeur centre la caméra sur la carte.
 * Le constructeur vérifie la texture du sol de chaque case, des éléments déjà posés **et de tous les prototypes** (`model.getPrototypes()`) : une texture manquante est signalée au chargement, et non au moment où l'élément est construit.
 * **`moveCamera(dx, dy)`** déplace la caméra. Le décalage est multiplié par le zoom, pour que la carte défile à la même vitesse à l'écran quel que soit le zoom. Le centre de la caméra reste dans le rectangle qui entoure la carte : le joueur ne peut pas la perdre de vue.

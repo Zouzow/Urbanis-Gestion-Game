@@ -83,7 +83,7 @@ Nous avons choisi un **jeu de gestion de ville en vue isométrique**, inspiré d
 
 ### Configuration et ajout de contenu avec Tiled
 
-> **[À COMPLÉTER avec Enzo, en cohérence avec `GUIDE_TILED.md`.]** Le guide pas à pas est dans `GUIDE_TILED.md`. Cette section en donne le principe.
+Le guide pas à pas, avec la règle des images et la liste des messages d'erreur, est dans `GUIDE_TILED.md`. Cette section en donne le principe.
 
 **Créer une carte**
 1. Dans Tiled, créer une carte isométrique et un tileset dont chaque tuile porte des propriétés personnalisées (voir le tableau ci-dessous).
@@ -385,8 +385,8 @@ Le loader n'a pas de test automatique : `TmxMapLoader` charge des textures, ce q
 
 | Membre | Contributions au code Java | Autres contributions | Temps estimé |
 | :-- | :-- | :-- | :-- |
-| Hugo DEVILLE | `PluggableFactory`, `GameSettings`, `GameModel` (avec leurs tests), `GameController`, assemblage dans `UrbanisGame` ; retouches des entités (`canBePlacedOn`, vérifications des paramètres) | Architecture et contrats entre les parties (`Urbanis.md`), relecture des pull requests, scripts de lancement, README, rapport | **[À COMPLÉTER]** |
-| Enzo BERMOND | `Tile`, `GameMap`, `TiledMapLoader`, `MapLoadResult` | Carte et tileset Tiled, `GUIDE_TILED.md` **[À CONFIRMER]** | **[À COMPLÉTER]** |
+| Hugo DEVILLE | `PluggableFactory`, `GameSettings`, `GameModel` (avec leurs tests), `GameController`, assemblage dans `UrbanisGame` ; retouches des entités (`canBePlacedOn`, vérifications des paramètres) | Architecture et contrats entre les parties (`Urbanis.md`), relecture des pull requests, corrections du loader et du tileset, `GUIDE_TILED.md`, scripts de lancement, README, rapport | **[À COMPLÉTER]** |
+| Enzo BERMOND | `Tile`, `GameMap`, `TiledMapLoader`, `MapLoadResult` | Carte et tileset Tiled, images des bâtiments et leur script (`tools/tiles_generator.py`) | **[À COMPLÉTER]** |
 | Rémi RECAYTE | `Observable`, `Observer`, `PlaceableElement`, `Infrastructure`, `IncomeElement`, `NonIncomeElement` (avec leurs tests), `IsometricProjection`, `IsometricMapView`, `HudView` | **[À COMPLÉTER]** | **[À COMPLÉTER]** |
 | Marko GABEL | **[À COMPLÉTER : contribution au code Java obligatoire]** | **[À COMPLÉTER]** | **[À COMPLÉTER]** |
 
