@@ -6,6 +6,17 @@ Tout le contenu du jeu vient de l'éditeur de cartes [Tiled](https://www.mapedit
 
 Dépôt GitHub : <https://github.com/Zouzow/Urbanis-Gestion-Game>
 
+## Documentation
+
+| Fichier | Contenu |
+| :-- | :-- |
+| `README.md` | Lancer le jeu, jouer, architecture en bref. **À lire en premier.** |
+| [`RAPPORT.md`](RAPPORT.md) | Le rapport complet : conception, patrons de conception, tests, contributions. Une version PDF est rendue à part. |
+| [`GUIDE_TILED.md`](GUIDE_TILED.md) | Créer sa propre carte et ses propres bâtiments dans Tiled, avec la liste des messages d'erreur. |
+| [`Urbanis.md`](Urbanis.md) | Document de travail du groupe : sujet, conception de départ et contrats entre les parties du code. |
+| [`Compte_Rendu.md`](Compte_Rendu.md) | Journal des modifications. |
+| Javadoc | `./gradlew javadoc`, puis ouvrir `core/build/docs/javadoc/index.html`. |
+
 ## Prérequis
 
 - Un **JDK 21** (par exemple [Eclipse Temurin](https://adoptium.net)), avec la commande `java` disponible ou la variable `JAVA_HOME` définie.
