@@ -34,6 +34,8 @@ public final class MapLoadResult implements Disposable {
      * @param tileWidth  width of a single tile in pixels
      * @param tileHeight height of a single tile in pixels
      * @param tiledMap   underlying LibGDX map owning the loaded textures
+     * @throws NullPointerException     if an object argument is {@code null}
+     * @throws IllegalArgumentException if {@code tileWidth} or {@code tileHeight} is not positive
      */
     public MapLoadResult(
         GameMap gameMap,
@@ -68,6 +70,11 @@ public final class MapLoadResult implements Disposable {
         return settings;
     }
 
+    /**
+     * Returns the texture of each ground and each element, keyed by its identifier.
+     *
+     * @return a read-only map of the textures
+     */
     public Map<String, TextureRegion> getTextures() {
         return textures;
     }
