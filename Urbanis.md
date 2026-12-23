@@ -176,6 +176,9 @@ Urbanis-Gestion-Game/
 │   ├── tilesets/                 <-- Tilesets (.tsx) : propriétés personnalisées des sols et des éléments
 │   └── tiles/                    <-- Images (.png) des tuiles
 │
+├── tools/
+│   └── tiles_generator.py        <-- Script Python (Pillow) qui a généré les images des bâtiments
+│
 ├── core/src/main/java/com/urbanis/
 │   ├── model/                    <-- 100 % Java pur (ZÉRO import LibGDX)
 │   │   ├── observer/             <-- Patron Observer
@@ -292,11 +295,14 @@ Le loader transforme une carte Tiled en objets du modèle. Les conventions Tiled
 ### `TiledMapLoader` (`loader`)
 
 ```java
-public MapLoadResult load(String filePath, String groundLayerName)
+public MapLoadResult load(String filePath, String groundLayerName,
+                          String infrastructureLayerName, String constructionLayerName)
 ```
 
-* `filePath` : chemin de la carte depuis `assets/` (par exemple `"maps/first_test.tmx"`).
-* `groundLayerName` : nom du calque de tuiles qui contient le sol (couche 0).
+* `filePath` : chemin de la carte depuis `assets/` (par exemple `"maps/first_map.tmx"`).
+* `groundLayerName` : nom du calque de tuiles qui contient le sol (couche 0). Obligatoire : chaque case doit contenir un sol.
+* `infrastructureLayerName`, `constructionLayerName` : noms des calques des couches 1 et 2. **Facultatifs** : un calque absent de la carte est ignoré. Les éléments qui y sont peints sont posés gratuitement au début de la partie, avec les mêmes règles de pose qu'une construction du joueur (la couche 1 est donc remplie avant la couche 2).
+* `UrbanisGame` utilise les noms `ground`, `infrastructure` et `construction`.
 
 ### `MapLoadResult` (`loader`)
 
@@ -318,9 +324,15 @@ Une classe `final` qui implémente `Disposable` (LibGDX). Elle garde la `TiledMa
   * une propriété obligatoire manquante (`price`, `requiredGround`, `requiredInfra`…) est une erreur, pas une valeur par défaut ;
   * une tuile de tileset qui a un `id` sans `layer`, ou un `layer` sans `id`, est une erreur ;
   * une case vide dans le calque de sol est une erreur. Aucun sol n'est écrit en dur dans le Java : les sols viennent tous de Tiled ;
-  * deux éléments avec le même `id` : erreur (levée par `PluggableFactory.addPrototype`) ;
-  * un élément qui demande un sol inconnu : erreur.
-  * un élément qui demande une infrastructure inconnue (ni `EMPTY`, ni l'`id` d'une infrastructure de couche 1) : erreur.
+  * une propriété du mauvais type (un `price` écrit en texte, par exemple) : erreur ;
+  * deux tuiles avec le même `id`, sols et éléments confondus : erreur (les textures sont rangées par `id`) ;
+  * une tuile du tileset sans image : erreur ;
+  * une infrastructure (couche 1) avec un `income` non nul ou un `requiredInfra` autre que `EMPTY` : erreur, car le jeu l'ignorerait. Les valeurs attendues sont lues dans l'objet `Infrastructure`, pas réécrites dans le loader ;
+  * un élément qui demande un sol inconnu : erreur ;
+  * un élément qui demande une infrastructure inconnue (ni `EMPTY`, ni l'`id` d'une infrastructure de couche 1) : erreur ;
+  * dans les calques des couches 1 et 2 : une tuile de la mauvaise couche, ou un élément qui ne peut pas être posé sur sa case : erreur ;
+  * une carte qui n'est pas isométrique : erreur.
+* Les messages désignent une tuile du tileset par **l'ID affiché par Tiled**. LibGDX numérote les tuiles de tous les tilesets à la suite (à partir du `firstgid` de chaque tileset) : le loader retire ce décalage.
 * Les réglages de la partie sont lus dans les **propriétés de la carte** (`tiledMap.getProperties()`), pas dans celles d'un calque. Une propriété manquante est une erreur. Leurs valeurs sont vérifiées par `GameSettings`, le loader n'a pas à le refaire.
 * **La case `(x, y)` du modèle est la case `(x, y)` de Tiled** : colonne `x`, ligne `y` comptée depuis le haut. `TmxMapLoader` range les lignes à l'envers (`getCell(x, 0)` est la **dernière** ligne de Tiled) : le loader lit donc la case du modèle `(x, y)` avec `getCell(x, hauteur - 1 - y)`.
 
@@ -542,6 +554,6 @@ public int getTileHeight()
 * `PlaceableElement` vérifie elle-même ses règles avec `canBePlacedOn(String ground, String infraId)`. `Tile` vérifie que la couche visée et toutes celles au-dessus sont vides, puis range l'élément selon `getTargetLayer()` (voir « Ranger un élément dans la bonne couche de `Tile` »).
 * `construct` renvoie un `boolean`. Le HUD trouve la raison d'un refus avec `canAfford(id)`, `canBuildAt(x, y, id)` et `isInside(x, y)`.
 * Le loader crée et remplit la `PluggableFactory` puis la renvoie dans `MapLoadResult`, avec la `GameMap`, les `GameSettings` et les textures. La vue lit l'état uniquement par `GameModel` (voir « Contrats entre les parties »).
-* **La carte à jouer est choisie au lancement** (`./gradlew lwjgl3:run --args="maps/ma_carte.tmx"`, chemin relatif au dossier `assets`), sans recompiler. Sans argument, le jeu lance `maps/first_test.tmx`.
-* **Le calque de sol d'une carte s'appelle `ground`** dans Tiled.
+* **La carte à jouer est choisie au lancement** (`./gradlew lwjgl3:run --args="maps/ma_carte.tmx"`, chemin relatif au dossier `assets`), sans recompiler. Sans argument, le jeu lance `maps/first_map.tmx`.
+* **Le calque de sol d'une carte s'appelle `ground`** dans Tiled. Les calques facultatifs des couches 1 et 2 s'appellent `infrastructure` et `construction`.
 * Chaque modification du projet est notée dans la section « Suivi des modifications » de `Compte_Rendu.md`.

@@ -37,7 +37,7 @@ public class UrbanisGame extends ApplicationAdapter {
      * Creates the game for the given map. Nothing is loaded until LibGDX calls {@link #create()}.
      *
      * @param mapPath path of the {@code .tmx} map, relative to the {@code assets} folder
-     *                (for example {@code "maps/first_test.tmx"})
+     *                (for example {@code "maps/first_map.tmx"})
      * @throws NullPointerException if {@code mapPath} is {@code null}
      */
     public UrbanisGame(String mapPath) {

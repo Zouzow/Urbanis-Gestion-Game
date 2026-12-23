@@ -20,7 +20,7 @@ Depuis le dossier du projet :
 | Linux, macOS | `sh run.sh` | `sh run.sh maps/ma_carte.tmx` |
 | Windows | `run.bat` (ou un double-clic) | `run.bat maps\ma_carte.tmx` |
 
-Le script compile le projet puis ouvre le jeu. Le chemin de la carte est relatif au dossier `assets` (`assets/maps/ma_carte.tmx` est aussi accepté). Si la carte n'existe pas, le script affiche la liste des cartes disponibles.
+La carte par défaut est `maps/first_map.tmx`. Le script compile le projet puis ouvre le jeu. Le chemin de la carte est relatif au dossier `assets` (`assets/maps/ma_carte.tmx` est aussi accepté). Si la carte n'existe pas, le script affiche la liste des cartes disponibles.
 
 Le premier lancement peut prendre quelques minutes. Les suivants sont beaucoup plus rapides.
 
@@ -57,6 +57,8 @@ Le projet utilise le wrapper Gradle (`./gradlew` sous Linux et macOS, `gradlew.b
 Une carte se crée dans Tiled et se place dans `assets/maps`. Elle se lance ensuite avec `sh run.sh maps/ma_carte.tmx` ou `run.bat maps\ma_carte.tmx`.
 
 Le guide pas à pas (calques, tileset, propriétés des tuiles et de la carte) est dans [`GUIDE_TILED.md`](GUIDE_TILED.md). Si la carte contient une erreur, le jeu s'arrête avec un message qui dit quoi corriger.
+
+Les images des bâtiments ont été générées par le script `tools/tiles_generator.py` (Python 3 et Pillow). La commande `python3 tools/tiles_generator.py` les recrée dans `assets/tiles`.
 
 ## Architecture
 

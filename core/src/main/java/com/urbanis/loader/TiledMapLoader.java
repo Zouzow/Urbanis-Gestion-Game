@@ -31,12 +31,19 @@ import java.util.Set;
  * Loads isometric Tiled (.tmx) maps and converts them into a {@link MapLoadResult}
  * containing the domain {@link GameMap}, a populated {@link PluggableFactory},
  * {@link GameSettings}, textures, and tile dimensions.
+ * <p>
+ * Every mistake in the map is reported with an {@link IllegalArgumentException} whose message
+ * says what to fix and where, using the tile numbers shown by Tiled.
  */
 public final class TiledMapLoader {
 
     private final TmxMapLoader tmxMapLoader;
     private final TmxMapLoader.Parameters parameters;
 
+    /**
+     * Creates a loader whose textures keep sharp pixels when the map is zoomed,
+     * as the tiles are pixel art.
+     */
     public TiledMapLoader() {
         this.tmxMapLoader = new TmxMapLoader();
         this.parameters = new TmxMapLoader.Parameters();
@@ -46,23 +53,37 @@ public final class TiledMapLoader {
     }
 
     /**
-     * Loads only the ground layer (compatibility with existing tests).
-     */
-    public MapLoadResult load(String filePath, String groundLayerName) {
-        return load(filePath, groundLayerName, null, null);
-    }
-
-    /**
-     * Loads a .tmx map with its ground layer and, if present, its optional layers 1 and 2.
+     * Loads a Tiled map and turns it into the objects of the game.
+     * <p>
+     * The ground layer is required and every one of its cells must hold a ground. The
+     * infrastructure and construction layers are optional: a layer missing from the map is
+     * ignored. The elements painted in them are placed for free when the game starts, and must
+     * follow the same placement rules as a construction made by the player.
+     * <p>
+     * If loading fails, the map is released before the exception is thrown.
+     *
+     * @param filePath                path of the {@code .tmx} map, relative to the {@code assets} folder
+     *                                (for example {@code "maps/first_map.tmx"})
+     * @param groundLayerName         name of the tile layer holding the grounds (layer 0)
+     * @param infrastructureLayerName name of the optional tile layer holding the elements of layer 1
+     * @param constructionLayerName   name of the optional tile layer holding the elements of layer 2
+     * @return the map, the factory, the settings and the textures read from Tiled
+     * @throws NullPointerException     if a layer name is {@code null}
+     * @throws IllegalArgumentException if the map is missing or invalid; the message says what to fix
+     * @throws IllegalStateException    if the map file exists but cannot be read by LibGDX
      */
     public MapLoadResult load(
         String filePath,
         String groundLayerName,
-        String infraLayerName,
+        String infrastructureLayerName,
         String constructionLayerName
     ) {
+        Objects.requireNonNull(groundLayerName, "groundLayerName must not be null");
+        Objects.requireNonNull(infrastructureLayerName, "infrastructureLayerName must not be null");
+        Objects.requireNonNull(constructionLayerName, "constructionLayerName must not be null");
         TiledMap tiledMap = loadRawMap(filePath);
         try {
+            checkOrientation(tiledMap);
             GameSettings settings = parseGameSettings(tiledMap.getProperties());
             PluggableFactory factory = new PluggableFactory();
             Map<String, TextureRegion> textures = new HashMap<>();
@@ -75,8 +96,8 @@ public final class TiledMapLoader {
             GameMap gameMap = buildGameMap(groundLayer, groundLayerName, availableGrounds);
             validatePrototypeRequirements(factory, availableGrounds, availableInfras);
 
-            // Required order: layer 1 before layer 2 to validate placement prerequisites (canPlace).
-            populateLayer(tiledMap, gameMap, factory, infraLayerName, 1);
+            // Layer 1 first, because the elements of layer 2 may need an infrastructure below them.
+            populateLayer(tiledMap, gameMap, factory, infrastructureLayerName, 1);
             populateLayer(tiledMap, gameMap, factory, constructionLayerName, 2);
 
             int tileWidth = (int) groundLayer.getTileWidth();
@@ -88,82 +109,6 @@ public final class TiledMapLoader {
             tiledMap.dispose();
             throw e;
         }
-    }
-
-    /**
-     * Populates an optional layer (1 or 2) of the GameMap from a Tiled layer.
-     */
-    private void populateLayer(
-        TiledMap tiledMap,
-        GameMap gameMap,
-        PluggableFactory factory,
-        String layerName,
-        int expectedLayer
-    ) {
-        if (layerName == null || layerName.isBlank()) {
-            return;
-        }
-
-        TiledMapTileLayer tiledLayer = findOptionalTileLayer(tiledMap, layerName);
-        if (tiledLayer == null) {
-            return;
-        }
-
-        int width = gameMap.getWidth();
-        int height = gameMap.getHeight();
-
-        for (int x = 0; x < width; x++) {
-            for (int y = 0; y < height; y++) {
-                int tiledY = height - 1 - y;
-                TiledMapTileLayer.Cell cell = tiledLayer.getCell(x, tiledY);
-                if (cell == null || cell.getTile() == null) {
-                    continue;
-                }
-
-                MapProperties props = cell.getTile().getProperties();
-                String id = resolveId(props);
-                if (id == null) {
-                    throw new IllegalArgumentException(
-                        "Cell (" + x + ", " + y + ") of layer '" + layerName
-                            + "': tile is missing the 'id' property.");
-                }
-
-                int tileLayer = readInt(props, "layer", "cell (" + x + ", " + y + ") of layer '" + layerName + "'");
-                if (tileLayer != expectedLayer) {
-                    throw new IllegalArgumentException(
-                        "Cell (" + x + ", " + y + ") of layer '" + layerName
-                            + "': '" + id + "' belongs to layer " + tileLayer
-                            + " (expected layer " + expectedLayer + ").");
-                }
-
-                PlaceableElement element = factory.build(id);
-                Tile tile = gameMap.getTile(x, y);
-                if (!tile.canPlace(element)) {
-                    throw new IllegalArgumentException(
-                        "Cell (" + x + ", " + y + ") of layer '" + layerName
-                            + "': cannot place '" + id + "' here (prerequisites not met).");
-                }
-                tile.place(element);
-            }
-        }
-    }
-
-    private TiledMapTileLayer findOptionalTileLayer(TiledMap tiledMap, String layerName) {
-        for (TiledMapTileLayer layer : tiledMap.getLayers().getByType(TiledMapTileLayer.class)) {
-            if (layerName.equals(layer.getName())) {
-                return layer;
-            }
-        }
-        return null;
-    }
-
-    private GameSettings parseGameSettings(MapProperties mapProps) {
-        return new GameSettings(
-            requireMapString(mapProps, "mapName"),
-            readInt(mapProps, "startingBalance", "map properties"),
-            readFloat(mapProps, "incomeInterval", "map properties"),
-            readInt(mapProps, "goalBalance", "map properties")
-        );
     }
 
     private TiledMap loadRawMap(String filePath) {
@@ -180,14 +125,23 @@ public final class TiledMapLoader {
         }
     }
 
-    private TiledMapTileLayer resolveTileLayer(TiledMap tiledMap, String groundLayerName) {
-        Objects.requireNonNull(groundLayerName, "Ground layer name cannot be null.");
-        for (TiledMapTileLayer layer : tiledMap.getLayers().getByType(TiledMapTileLayer.class)) {
-            if (groundLayerName.equals(layer.getName())) {
-                return layer;
-            }
+    private void checkOrientation(TiledMap tiledMap) {
+        Object orientation = tiledMap.getProperties().get("orientation");
+        if (!"isometric".equals(orientation)) {
+            throw new IllegalArgumentException(
+                "The map must be isometric, but its orientation is '" + orientation
+                    + "' (Map > Map Properties > Orientation in Tiled).");
         }
-        throw new IllegalArgumentException("Tile layer not found: " + groundLayerName);
+    }
+
+    private GameSettings parseGameSettings(MapProperties mapProps) {
+        String context = "the map (Map > Map Properties in Tiled)";
+        return new GameSettings(
+            readString(mapProps, "mapName", context),
+            readInt(mapProps, "startingBalance", context),
+            readFloat(mapProps, "incomeInterval", context),
+            readInt(mapProps, "goalBalance", context)
+        );
     }
 
     private void parseTilesets(
@@ -197,80 +151,137 @@ public final class TiledMapLoader {
         Set<String> availableGrounds,
         Set<String> availableInfras
     ) {
-        List<TiledMapTile> sortedTiles = new ArrayList<>();
         for (TiledMapTileSet tileSet : tiledMap.getTileSets()) {
+            // LibGDX numbers the tiles of all tilesets together, starting at "firstgid";
+            // subtracting it gives back the tile ID shown by Tiled.
+            int firstGid = tileSet.getProperties().get("firstgid", 1, Integer.class);
+            List<TiledMapTile> sortedTiles = new ArrayList<>();
             for (TiledMapTile tile : tileSet) {
                 sortedTiles.add(tile);
             }
-        }
-        sortedTiles.sort(Comparator.comparingInt(TiledMapTile::getId));
+            // The tiles are stored unordered: sorting keeps the build menu in the order of the tileset.
+            sortedTiles.sort(Comparator.comparingInt(TiledMapTile::getId));
 
-        for (TiledMapTile tile : sortedTiles) {
-            MapProperties props = tile.getProperties();
-            String id = resolveId(props);
-            boolean hasLayer = props.containsKey("layer");
-
-            if (id == null && !hasLayer) {
-                continue;
-            }
-            if (id == null) {
-                throw new IllegalArgumentException(
-                    "Tile " + tile.getId() + " defines the 'layer' property but is missing 'id'.");
-            }
-            if (!hasLayer) {
-                throw new IllegalArgumentException(
-                    "Tile " + tile.getId() + " ('" + id + "') must define the 'layer' property.");
-            }
-
-            int layer = readInt(props, "layer", "tile " + tile.getId() + " (" + id + ")");
-
-            TextureRegion region = tile.getTextureRegion();
-            if (region != null) {
-                textures.putIfAbsent(id, region);
-            }
-
-            if (layer == 0) {
-                availableGrounds.add(id);
-                continue;
-            }
-
-            PlaceableElement prototype = createPrototype(id, layer, tile.getId(), props);
-            factory.addPrototype(prototype);
-            if (layer == 1) {
-                availableInfras.add(id);
+            for (TiledMapTile tile : sortedTiles) {
+                String context = "tile " + (tile.getId() - firstGid) + " of tileset '" + tileSet.getName() + "'";
+                parseTile(tile, context, factory, textures, availableGrounds, availableInfras);
             }
         }
     }
 
-    private PlaceableElement createPrototype(
-        String id,
-        int layer,
-        int tileId,
-        MapProperties props
+    private void parseTile(
+        TiledMapTile tile,
+        String tileContext,
+        PluggableFactory factory,
+        Map<String, TextureRegion> textures,
+        Set<String> availableGrounds,
+        Set<String> availableInfras
     ) {
-        String context = "tile " + tileId + " (" + id + ")";
+        MapProperties props = tile.getProperties();
+        String id = resolveId(props);
+        boolean hasLayer = props.containsKey("layer");
+
+        // A tile with neither property is not part of the game (a decoration, for example).
+        if (id == null && !hasLayer) {
+            return;
+        }
+        if (id == null) {
+            throw new IllegalArgumentException(
+                "The " + tileContext + " defines the 'layer' property but is missing 'id'.");
+        }
+        String context = tileContext + " ('" + id + "')";
+        if (!hasLayer) {
+            throw new IllegalArgumentException("Missing property 'layer' on " + context + ".");
+        }
+        // Grounds and elements share the texture map, so an id must be unique across all of them.
+        if (textures.containsKey(id)) {
+            throw new IllegalArgumentException(
+                "The " + context + " uses an id that another tile already uses: each id must be unique.");
+        }
+        if (tile.getTextureRegion() == null) {
+            throw new IllegalArgumentException("The " + context + " has no image.");
+        }
+        textures.put(id, tile.getTextureRegion());
+
+        int layer = readInt(props, "layer", context);
+        if (layer == 0) {
+            availableGrounds.add(id);
+            return;
+        }
+        factory.addPrototype(createPrototype(id, layer, props, context));
+        if (layer == 1) {
+            availableInfras.add(id);
+        }
+    }
+
+    private PlaceableElement createPrototype(String id, int layer, MapProperties props, String context) {
+        if (layer != 1 && layer != 2) {
+            throw new IllegalArgumentException(
+                "Property 'layer' on " + context + ": expected 0 (ground), 1 (infrastructure) "
+                    + "or 2 (construction), got " + layer + ".");
+        }
         int price = readInt(props, "price", context);
-        String requiredGround = requireNonBlank(
-            props.get("requiredGround", String.class), id, "requiredGround", tileId);
+        String requiredGround = readString(props, "requiredGround", context);
 
         if (layer == 1) {
-            return new Infrastructure(id, price, requiredGround);
+            return createInfrastructure(id, price, requiredGround, props, context);
         }
 
-        if (layer == 2) {
-            String requiredInfra = requireNonBlank(
-                props.get("requiredInfra", String.class), id, "requiredInfra", tileId);
-            int income = props.containsKey("income")
-                ? readInt(props, "income", context)
-                : 0;
-            if (income == 0) {
-                return new NonIncomeElement(id, price, requiredGround, requiredInfra);
+        String requiredInfra = readString(props, "requiredInfra", context);
+        int income = props.containsKey("income") ? readInt(props, "income", context) : 0;
+        if (income == 0) {
+            return new NonIncomeElement(id, price, requiredGround, requiredInfra);
+        }
+        return new IncomeElement(id, price, requiredGround, requiredInfra, income);
+    }
+
+    /**
+     * Creates an infrastructure, after checking that the tile does not set an income or a
+     * required infrastructure that the game would silently ignore.
+     */
+    private Infrastructure createInfrastructure(
+        String id,
+        int price,
+        String requiredGround,
+        MapProperties props,
+        String context
+    ) {
+        Infrastructure infrastructure = new Infrastructure(id, price, requiredGround);
+        // The values are read from the infrastructure, so that its rules stay written in the model only.
+        if (props.containsKey("income") && readInt(props, "income", context) != infrastructure.getIncome()) {
+            throw new IllegalArgumentException(
+                "Property 'income' on " + context + ": an infrastructure (layer 1) never earns gold. "
+                    + "Remove the property or set it to " + infrastructure.getIncome() + ".");
+        }
+        if (props.containsKey("requiredInfra")
+            && !readString(props, "requiredInfra", context).equals(infrastructure.getRequiredInfra())) {
+            throw new IllegalArgumentException(
+                "Property 'requiredInfra' on " + context + ": an infrastructure (layer 1) is always "
+                    + "built on an empty layer 1. Remove the property or set it to "
+                    + infrastructure.getRequiredInfra() + ".");
+        }
+        return infrastructure;
+    }
+
+    private TiledMapTileLayer resolveTileLayer(TiledMap tiledMap, String layerName) {
+        TiledMapTileLayer layer = findTileLayer(tiledMap, layerName);
+        if (layer == null) {
+            throw new IllegalArgumentException(
+                "The map has no tile layer named '" + layerName + "' (the layer of the grounds).");
+        }
+        return layer;
+    }
+
+    /**
+     * Returns the tile layer with the given name, or {@code null} if the map has none.
+     */
+    private TiledMapTileLayer findTileLayer(TiledMap tiledMap, String layerName) {
+        for (TiledMapTileLayer layer : tiledMap.getLayers().getByType(TiledMapTileLayer.class)) {
+            if (layerName.equals(layer.getName())) {
+                return layer;
             }
-            return new IncomeElement(id, price, requiredGround, requiredInfra, income);
         }
-
-        throw new IllegalArgumentException(
-            "Invalid target layer (" + layer + ") on " + context + ".");
+        return null;
     }
 
     private GameMap buildGameMap(
@@ -284,22 +295,20 @@ public final class TiledMapLoader {
 
         for (int x = 0; x < width; x++) {
             for (int y = 0; y < height; y++) {
-                int tiledY = height - 1 - y;
-                TiledMapTileLayer.Cell cell = layer.getCell(x, tiledY);
+                String context = "cell (" + x + ", " + y + ") of layer '" + groundLayerName + "'";
+                // LibGDX counts rows from the bottom, while the model and Tiled count them from the top.
+                TiledMapTileLayer.Cell cell = layer.getCell(x, height - 1 - y);
                 if (cell == null || cell.getTile() == null) {
-                    throw new IllegalArgumentException(
-                        "Cell (" + x + ", " + y + ") of layer '" + groundLayerName + "' is empty.");
+                    throw new IllegalArgumentException("The " + context + " is empty: every cell needs a ground.");
                 }
                 String ground = resolveId(cell.getTile().getProperties());
                 if (ground == null) {
                     throw new IllegalArgumentException(
-                        "Cell (" + x + ", " + y + ") of layer '" + groundLayerName
-                            + "' contains a tile without an 'id' property.");
+                        "The " + context + " contains a tile without an 'id' property.");
                 }
                 if (!availableGrounds.contains(ground)) {
                     throw new IllegalArgumentException(
-                        "Cell (" + x + ", " + y + ") of layer '" + groundLayerName
-                            + "': '" + ground + "' is not a ground tile (layer == 0).");
+                        "The " + context + " contains '" + ground + "', which is not a ground (its 'layer' is not 0).");
                 }
                 tiles[x][y] = new Tile(ground);
             }
@@ -328,66 +337,94 @@ public final class TiledMapLoader {
         }
     }
 
-    private String requireMapString(MapProperties props, String name) {
+    /**
+     * Places the elements painted in an optional tile layer of Tiled on the given layer of the map.
+     * Does nothing if the map has no layer with this name.
+     */
+    private void populateLayer(
+        TiledMap tiledMap,
+        GameMap gameMap,
+        PluggableFactory factory,
+        String layerName,
+        int expectedLayer
+    ) {
+        TiledMapTileLayer tiledLayer = findTileLayer(tiledMap, layerName);
+        if (tiledLayer == null) {
+            return;
+        }
+
+        int height = gameMap.getHeight();
+        for (int x = 0; x < gameMap.getWidth(); x++) {
+            for (int y = 0; y < height; y++) {
+                TiledMapTileLayer.Cell cell = tiledLayer.getCell(x, height - 1 - y);
+                if (cell == null || cell.getTile() == null) {
+                    continue;
+                }
+                String context = "cell (" + x + ", " + y + ") of layer '" + layerName + "'";
+                MapProperties props = cell.getTile().getProperties();
+                String id = resolveId(props);
+                if (id == null) {
+                    throw new IllegalArgumentException(
+                        "The " + context + " contains a tile without an 'id' property.");
+                }
+
+                int tileLayer = readInt(props, "layer", context);
+                if (tileLayer != expectedLayer) {
+                    throw new IllegalArgumentException(
+                        "The " + context + " contains '" + id + "', which belongs to layer " + tileLayer
+                            + " (expected layer " + expectedLayer + ").");
+                }
+
+                // The tile checks the placement rules itself and changes nothing if they are not met.
+                if (!gameMap.getTile(x, y).place(factory.build(id))) {
+                    throw new IllegalArgumentException(
+                        "Cannot place '" + id + "' on the " + context + " "
+                            + "(wrong ground, wrong infrastructure below it, or layer 2 already used).");
+                }
+            }
+        }
+    }
+
+    /**
+     * Returns the {@code id} property of a tile, or {@code null} if it is missing or blank.
+     */
+    private String resolveId(MapProperties props) {
+        Object raw = props.get("id");
+        if (raw == null || raw.toString().isBlank()) {
+            return null;
+        }
+        return raw.toString().trim();
+    }
+
+    /**
+     * Reads a required property as text. Every property is read this way, whatever its type in
+     * Tiled, so that a property of the wrong type gives a clear message instead of a crash.
+     */
+    private String readString(MapProperties props, String name, String context) {
         Object raw = props.get(name);
         if (raw == null || raw.toString().isBlank()) {
-            throw new IllegalArgumentException(
-                "Missing or empty map property: '" + name + "' (Map > Map Properties in Tiled).");
+            throw new IllegalArgumentException("Missing property '" + name + "' on " + context + ".");
         }
         return raw.toString().trim();
     }
 
     private int readInt(MapProperties props, String name, String context) {
-        Object raw = props.get(name);
-        if (raw == null) {
-            throw new IllegalArgumentException(
-                "Missing property '" + name + "' on " + context + ": integer expected.");
-        }
-        if (raw instanceof Integer i) {
-            return i;
-        }
+        String text = readString(props, name, context);
         try {
-            return Integer.parseInt(raw.toString().trim());
+            return Integer.parseInt(text);
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException(
-                "Property '" + name + "' on " + context + ": integer expected (got '" + raw + "').",
-                e);
+                "Property '" + name + "' on " + context + ": an integer is expected, got '" + text + "'.", e);
         }
     }
 
     private float readFloat(MapProperties props, String name, String context) {
-        Object raw = props.get(name);
-        if (raw == null) {
-            throw new IllegalArgumentException(
-                "Missing property '" + name + "' on " + context + ": decimal number expected.");
-        }
-        if (raw instanceof Number n) {
-            return n.floatValue();
-        }
+        String text = readString(props, name, context);
         try {
-            return Float.parseFloat(raw.toString().trim());
+            return Float.parseFloat(text);
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException(
-                "Property '" + name + "' on " + context + ": decimal number expected (got '" + raw + "').",
-                e);
+                "Property '" + name + "' on " + context + ": a decimal number is expected, got '" + text + "'.", e);
         }
-    }
-
-    private String resolveId(MapProperties props) {
-        Object raw = props.get("id");
-        if (raw == null) {
-            return null;
-        }
-        String id = raw.toString().trim();
-        return id.isEmpty() ? null : id;
-    }
-
-    private String requireNonBlank(String value, String elementId, String propertyName, int tileId) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(
-                "Missing required property '" + propertyName + "' on tile " + tileId
-                    + " ('" + elementId + "').");
-        }
-        return value.trim();
     }
 }
