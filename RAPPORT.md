@@ -37,7 +37,7 @@ Nous avons choisi un **jeu de gestion de ville en vue isométrique**, inspiré d
 1. **Un moteur extensible depuis Tiled.** La carte, les sols, les bâtiments (prix, revenu, règles de placement) et les réglages de la partie sont tous décrits dans Tiled. Aucun identifiant de bâtiment n'est écrit dans le code Java. Une personne extérieure doit pouvoir créer sa propre carte, avec ses propres bâtiments, à l'aide de notre guide, puis y jouer.
 2. **Une programmation orientée objet simple et maîtrisée** : encapsulation, héritage, polymorphisme, classes abstraites, interfaces, exceptions et collections, chacun utilisé pour une vraie raison.
 3. **Des patrons de conception du cours utilisés à bon escient** : MVC, Observer, Prototype et Pluggable Factory, chacun pour résoudre un problème précis du projet.
-4. **Un code propre, testé et documenté** : séparation MVC, Javadoc en anglais, tests JUnit sur le modèle.
+4. **Un code propre, testé et documenté** : séparation MVC, Javadoc en anglais, tests JUnit.
 
 ---
 
