@@ -471,4 +471,70 @@ class GameModelTest {
         Assertions.assertEquals(List.of("CONCRETE", "BRIDGE", "FIELD", "HOUSE"), ids);
         Assertions.assertThrows(UnsupportedOperationException.class, () -> prototypes.clear());
     }
+
+    // Saving and restoring
+
+    @Test
+    void restoreBringsBackTheMapTheGoldAndTheTime() {
+        buildHouseAt(0, 0);
+        model.advanceTime(1.5f);
+        GameSave save = model.save();
+        // An income is paid, so the gold and the elapsed time both change.
+        model.advanceTime(0.5f);
+        model.destroyTopLayer(0, 0);
+        model.destroyTopLayer(0, 0);
+        model.construct(1, 1, "FIELD");
+
+        model.restore(save);
+
+        Assertions.assertEquals("CONCRETE", model.getElement(0, 0, 1).getId());
+        Assertions.assertEquals("HOUSE", model.getElement(0, 0, 2).getId());
+        Assertions.assertNull(model.getElement(1, 1, 2));
+        Assertions.assertEquals(60, model.getBalance());
+        // 1.5 of the 2 seconds had already elapsed when the game was saved.
+        model.advanceTime(0.5f);
+        Assertions.assertEquals(64, model.getBalance());
+    }
+
+    @Test
+    void aSaveDoesNotChangeWithTheGame() {
+        model.construct(0, 0, "CONCRETE");
+        GameSave save = model.save();
+
+        model.construct(0, 0, "HOUSE");
+
+        Assertions.assertEquals(90, save.getBalance());
+        Assertions.assertEquals(1, save.getElements().size());
+    }
+
+    @Test
+    void restoreNotifiesObserversOnce() {
+        GameSave save = model.save();
+
+        model.restore(save);
+
+        Assertions.assertEquals(1, observer.updates);
+    }
+
+    @Test
+    void aSaveThatDoesNotFitTheMapIsRefusedAndChangesNothing() {
+        model.construct(0, 0, "CONCRETE");
+        List<SavedElement> refusedElements = List.of(
+            new SavedElement(0, 1, "FIELD"),    // on water
+            new SavedElement(5, 5, "FIELD"),    // outside the map
+            new SavedElement(1, 1, "HOUSE"),    // without concrete
+            new SavedElement(1, 1, "UNKNOWN"));
+
+        for (SavedElement refused : refusedElements) {
+            // The first element is valid: it must not be kept either.
+            GameSave save = new GameSave(999, 0f, List.of(new SavedElement(1, 0, "FIELD"), refused));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> model.restore(save));
+        }
+
+        Assertions.assertThrows(NullPointerException.class, () -> model.restore(null));
+        Assertions.assertEquals("CONCRETE", model.getElement(0, 0, 1).getId());
+        Assertions.assertNull(model.getElement(1, 0, 2));
+        Assertions.assertEquals(90, model.getBalance());
+        Assertions.assertEquals(1, observer.updates);
+    }
 }

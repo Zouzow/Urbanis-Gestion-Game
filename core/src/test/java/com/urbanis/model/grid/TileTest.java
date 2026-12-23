@@ -6,6 +6,8 @@ import com.urbanis.model.entity.NonIncomeElement;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 class TileTest {
 
     @Test
@@ -118,5 +120,18 @@ class TileTest {
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> tile.getElement(0));
         Assertions.assertThrows(IllegalArgumentException.class, () -> tile.getElement(3));
+    }
+
+    @Test
+    void getElementsGoesFromTheBottomToTheTop() {
+        Tile tile = new Tile("LAND");
+        Infrastructure concrete = new Infrastructure("CONCRETE", 20, "LAND");
+        IncomeElement house = new IncomeElement("HOUSE", 100, "LAND", "CONCRETE", 25);
+        Assertions.assertTrue(tile.getElements().isEmpty());
+
+        tile.place(concrete);
+        tile.place(house);
+
+        Assertions.assertEquals(List.of(concrete, house), tile.getElements());
     }
 }

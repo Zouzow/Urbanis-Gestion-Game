@@ -1,6 +1,8 @@
 package com.urbanis.model.grid;
 
 import com.urbanis.model.entity.PlaceableElement;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -115,6 +117,22 @@ public final class Tile {
     public PlaceableElement getElement(int layer) {
         validateLayer(layer);
         return layers[layer - 1];
+    }
+
+    /**
+     * Returns the elements placed on this tile, from the bottom to the top.
+     * Placed again in this order on an empty tile, each one finds the infrastructure it needs.
+     *
+     * @return a new list, empty if layers 1 and 2 are empty
+     */
+    public List<PlaceableElement> getElements() {
+        List<PlaceableElement> elements = new ArrayList<>();
+        for (PlaceableElement element : layers) {
+            if (element != null) {
+                elements.add(element);
+            }
+        }
+        return elements;
     }
 
     /**

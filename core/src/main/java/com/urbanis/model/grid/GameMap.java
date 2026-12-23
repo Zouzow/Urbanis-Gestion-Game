@@ -83,6 +83,21 @@ public final class GameMap {
     }
 
     /**
+     * Creates a map with the same grounds and no element on it. This map is not changed.
+     *
+     * @return a new, independent map of the same size
+     */
+    public GameMap copyGrounds() {
+        Tile[][] copy = new Tile[width][height];
+        for (int x = 0; x < width; x++) {
+            for (int y = 0; y < height; y++) {
+                copy[x][y] = new Tile(tiles[x][y].getGround());
+            }
+        }
+        return new GameMap(copy);
+    }
+
+    /**
      * Returns the map width in tiles.
      *
      * @return number of columns

@@ -5,7 +5,9 @@ import com.urbanis.model.factory.PluggableFactory;
 import com.urbanis.model.grid.GameMap;
 import com.urbanis.model.observer.Observable;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -20,9 +22,12 @@ import java.util.Objects;
  * and infrastructure, a tile checks its layers, and {@link GameSettings} checks its values.
  * This class only adds what belongs to no one else: the player's gold and the passing of time.
  * New elements are built by cloning the prototypes of the {@link PluggableFactory}.
+ * <p>
+ * It is also the originator of the Memento pattern: a game is saved in a {@link GameSave}
+ * and restored from it, without giving access to the map or to the gold.
  */
 public class GameModel extends Observable {
-    private final GameMap map;
+    private GameMap map;
     private final PluggableFactory factory;
     private final GameSettings settings;
     private int balance;
@@ -120,6 +125,57 @@ public class GameModel extends Observable {
         if (newBalance != balance) {
             balance = newBalance;
             notifyObservers();
+        }
+    }
+
+    /**
+     * Saves the current state of the game. The game is not changed, and the save does not
+     * follow what happens next.
+     *
+     * @return the state of the game, to give back to {@link #restore(GameSave)}
+     */
+    public GameSave save() {
+        List<SavedElement> elements = new ArrayList<>();
+        for (int x = 0; x < map.getWidth(); x++) {
+            for (int y = 0; y < map.getHeight(); y++) {
+                for (PlaceableElement element : map.getTile(x, y).getElements()) {
+                    elements.add(new SavedElement(x, y, element.getId()));
+                }
+            }
+        }
+        return new GameSave(balance, timeSinceLastIncome, elements);
+    }
+
+    /**
+     * Brings the game back to a saved state. The saved elements follow the same placement rules
+     * as a construction made by the player, but are not paid again. Observers are notified once.
+     * <p>
+     * If the save does not fit this map, nothing changes and observers are not notified.
+     *
+     * @param save the state to restore
+     * @throws NullPointerException     if {@code save} is {@code null}
+     * @throws IllegalArgumentException if a saved element is unknown or cannot be placed on its tile
+     */
+    public void restore(GameSave save) {
+        Objects.requireNonNull(save, "save must not be null");
+        // Built aside, so that the current game is untouched if the save is refused.
+        GameMap restoredMap = map.copyGrounds();
+        for (SavedElement element : save.getElements()) {
+            placeSavedElement(restoredMap, element);
+        }
+        map = restoredMap;
+        balance = save.getBalance();
+        timeSinceLastIncome = save.getTimeSinceLastIncome();
+        notifyObservers();
+    }
+
+    private void placeSavedElement(GameMap target, SavedElement element) {
+        int x = element.getX();
+        int y = element.getY();
+        // The tile checks the placement rules itself and changes nothing if they are not met.
+        if (!target.isInside(x, y) || !target.getTile(x, y).place(factory.build(element.getId()))) {
+            throw new IllegalArgumentException(
+                "Cannot place '" + element.getId() + "' on tile (" + x + ", " + y + ") of this map.");
         }
     }
 

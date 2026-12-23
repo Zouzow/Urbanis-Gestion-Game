@@ -70,4 +70,17 @@ class GameMapTest {
 
         Assertions.assertEquals(75, map.getTotalIncome());
     }
+
+    @Test
+    void copyGroundsKeepsTheGroundsWithoutTheElements() {
+        GameMap map = new GameMap(new Tile[][] {{new Tile("LAND"), new Tile("WATER")}});
+        map.getTile(0, 0).place(new Infrastructure("CONCRETE", 20, "LAND"));
+
+        GameMap copy = map.copyGrounds();
+
+        Assertions.assertEquals("LAND", copy.getTile(0, 0).getGround());
+        Assertions.assertEquals("WATER", copy.getTile(0, 1).getGround());
+        Assertions.assertNull(copy.getTile(0, 0).getElement(1));
+        Assertions.assertNotNull(map.getTile(0, 0).getElement(1));
+    }
 }
