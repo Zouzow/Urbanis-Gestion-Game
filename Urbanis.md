@@ -185,6 +185,7 @@ Urbanis-Gestion-Game/
 │   │
 │   ├── loader/                   <-- Pont entre Tiled et le jeu (Utilise LibGDX)
 │   │   ├── TiledMapLoader.java   <-- Parse le .tmx / .tsx, remplit la factory et extrait les textures
+│   │   ├── TiledProperties.java  <-- Lit les propriétés d'une tuile ou de la carte, avec des erreurs qui disent où corriger
 │   │   └── MapLoadResult.java    <-- Résultat du chargement : GameMap + PluggableFactory + GameSettings + textures + taille des tuiles (Disposable)
 │   │
 │   ├── view/                     <-- Rendu graphique (Implémente Observer)
