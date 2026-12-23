@@ -15,6 +15,15 @@ Dépôt GitHub : <https://github.com/Zouzow/Urbanis-Gestion-Game>
 
 > **[À SUPPRIMER AVANT LE RENDU]** Le prof pénalise un nom ou un numéro manquant ou mal écrit. Chacun vérifie sa ligne. Chaque membre doit aussi avoir contribué au **code Java** : un rôle sans code Java est pénalisé.
 
+## En bref
+
+- **Le jeu** : un jeu de gestion de ville en vue isométrique. On construit sur une grille à trois couches (sol, infrastructure, construction), on dépense de l'or et on en gagne grâce aux bâtiments producteurs.
+- **Le moteur** : tout le contenu vient de Tiled (carte, sols, bâtiments, prix, revenus, règles de placement, réglages de la partie). Une nouvelle carte ou un nouveau bâtiment ne demande aucune ligne de Java. Une carte invalide est refusée avec un message qui dit quoi corriger.
+- **L'architecture** : MVC, avec un modèle en Java pur, testable sans fenêtre (101 tests JUnit).
+- **Les patrons du cours** : MVC, Observer (le modèle prévient les vues sans les connaître), Prototype et Pluggable Factory (chaque élément décrit dans Tiled devient un prototype, et chaque construction en est un clone).
+- **Lancer le jeu** : avec un JDK 21, `sh run.sh` (Linux, macOS) ou `run.bat` (Windows). Pour créer sa carte : `GUIDE_TILED.md`.
+- **La répartition** : Hugo 30 %, Enzo 25 %, Rémi 25 %, Marko 20 % (détail en section 3).
+
 ---
 
 ## Section 1. Introduction
@@ -437,6 +446,7 @@ Les pourcentages sont une estimation approximative de la part de chacun dans le 
 ### Documents du dépôt
 
 - `README.md` : compiler et lancer rapidement
+- `RAPPORT.md` : ce rapport, en Markdown
 - `GUIDE_TILED.md` : créer sa propre carte
 - `Urbanis.md` : sujet, conception et contrats entre les parties
 - `Compte_Rendu.md` : journal des modifications

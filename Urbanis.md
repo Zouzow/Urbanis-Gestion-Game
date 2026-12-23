@@ -1,5 +1,8 @@
 # Urbanis (Gestion Game)
 
+> **Document de travail du groupe.** Il a servi à concevoir le projet et à répartir le travail : le sujet du prof (section 1), l'idée du jeu (sections 2 à 4), les patrons et l'architecture, puis les **contrats entre les parties** du code (l'API publique de chaque partie) et les décisions prises.
+> Pour lancer le jeu, lire le [`README.md`](README.md). Pour la conception finale et ses justifications, le [`RAPPORT.md`](RAPPORT.md). Pour créer une carte, le [`GUIDE_TILED.md`](GUIDE_TILED.md).
+
 ## 1. Consigne à respecter
 
 ```txt
@@ -84,88 +87,71 @@ Respecter les principes de base de la POO (abstraction, encapsulation, héritage
 
 ## 2. Ampleur du projet
 
-Le projet est un projet Java étudiant, l'objectif est qu'il soit simple, bien structuré et facilement compréhensible à lire.
-Ce que le professeur veut pour qu'on ait une bonne note c'est qu'il retrouve dans notre projet et qu'il voit qu'on a compris les bonnes pratiques qu'il a voulu nous enseigner et ca passe par l'implémentation correcte et intelligente de un ou plusieurs patrons de conceptions qu'ils nous a présentés en cours
-On va commencer par faire un projet de base (version beta), qu'on va essayer d'améliorer itération par itération, avec un projet valide à chaque itération (comme l'idée des branches GitHub), avec un projet fini à chaque itération.
+C'est un projet étudiant : il doit rester simple, bien structuré et facile à lire. Le prof veut y retrouver les bonnes pratiques du cours, en particulier un ou plusieurs patrons de conception utilisés correctement et à bon escient.
+
+Nous commençons par une version de base (bêta), puis nous l'améliorons itération par itération (une branche GitHub par fonctionnalité). Le projet doit fonctionner à la fin de chaque itération.
 
 ## 3. Notre choix
 
-L'objectif est de faire un moteur de jeu de gestion en utilisant Tiled. ce que le prof désire en format de rendu de jeu c'est que on puisse lui filer notre projet avec de la doc dont une partie qui explique comment generer une map pour notre jeu et qu'il puisse se generer sa propre map grace a la doc et jouer a notre jeu avec la map qu'il s'est crée lui meme
+Un moteur de jeu de gestion piloté par Tiled. Le rendu attendu : le prof reçoit le projet avec une documentation qui explique comment créer une carte, crée sa propre carte en la suivant, puis joue dessus.
 
 ## 4. Détails du jeu
 
-* Vue fixe isométrique (2D) inspiré de Polytopia
+**Vue** : isométrique fixe, en 2D, inspirée de Polytopia. Le gameplay s'inspire de Cities: Skylines.
 
-* Basé sur des tuiles
+**Tuiles** : chaque tuile a trois couches.
 
-  * Chaque tuile est construite sur des couches
+| Couche | Rôle | Exemples |
+| :-- | :-- | :-- |
+| 0 : sol | Non constructible | Eau, Terre |
+| 1 : infrastructure | Constructible | Béton, Pont |
+| 2 : construction | Constructible | Bâtiment, Champ, Route |
 
-    * Couche 0 `Type de sol` (non constructible) : `Eau`, `Terre`
+Ce qu'on peut construire dépend des couches 0 et 1 :
 
-    * Couche 1 `Couche intermédiaire` (constructible) : `Béton`, `Pont`
+| Sol + couche 1 | On peut construire |
+| :-- | :-- |
+| Terre + vide | du béton (couche 1) ou un champ (couche 2) |
+| Terre + béton | un bâtiment ou une route |
+| Eau + vide | un pont (couche 1) |
+| Eau + pont | un bâtiment marin ou une route |
 
-    * Couche 2 `Construction` (constructible) : `Bâtiment`, `Champ`, `Route`
+Si la couche 2 est occupée, on ne construit rien sur la tuile (ni route ni béton sur un champ, par exemple) : il faut d'abord la détruire.
 
-  * Ce qu'on construit sur la couche 2 dépend entièrement de ce qu'il y a sur la couche 0 et 1
+**Économie** : une seule ressource, l'or.
+- La partie commence avec une quantité d'or fixée.
+- On gagne de l'or grâce à certains bâtiments, qui en produisent passivement. Idée : des classes distinctes pour les bâtiments qui rapportent de l'or et pour les autres.
+- L'or sert à construire, et plus tard peut-être à améliorer les bâtiments.
 
-    * `Terre` + `Béton` : on peut faire un `Bâtiment` ou `Route`.
+**Destruction** :
+- On peut détruire les couches 2 et 1, jamais la couche 0.
+- Détruire est gratuit.
+- On détruit toujours de haut en bas : si les couches 1 et 2 sont construites, d'abord la couche 2, puis la couche 1.
 
-    * `Terre` + `Vide` : on peut faire un `Béton` (couche 1) ou un `Champ` (couche 2).
+## 5. Principes de programmation
 
-    * `Eau` + `Pont` : on peut faire un `Bâtiments marins` ou `Route`.
+Utiliser des interfaces et des classes abstraites.
 
-    * `Eau` + `Vide` : on peut faire un `Pont` (couche 1).
+## 6. Patrons de conception utilisés
 
-    * Si la couche 2 est occupée, on ne peut rien construire (ni route ni béton sur un champ, par exemple) : il faut d'abord la détruire.
+**1. MVC (patron hybride)**
+- *Problème résolu* : ne pas mélanger les règles du jeu (or, validation des trois couches) avec l'affichage LibGDX, et permettre au groupe de coder en parallèle sans conflits.
+- *Modèle* : la grille, le stock d'or, la production passive et les règles de placement, en Java pur (aucun import LibGDX).
+- *Vue* : uniquement le rendu isométrique de la carte et l'interface (HUD), avec LibGDX.
+- *Contrôleur* : récupère les clics, convertit les coordonnées de l'écran en case `(x, y)` et appelle les méthodes de construction ou de destruction du modèle.
 
-* Il y aura Une ressource ca sera des golds
+**2. Pluggable Factory et Prototype (patrons hybride et de création)**
+- *Problème résolu* : ajouter ou modifier des bâtiments et leurs règles depuis Tiled sans recompiler le Java, en garantissant que chaque bâtiment posé est une instance indépendante.
+- *Prototype* : la classe abstraite `PlaceableElement` implémente `Cloneable` et `clone()`. Elle stocke les caractéristiques lues dans Tiled (`id`, `price`, `targetLayer`, `requiredGround`, `requiredInfra`).
+- *Pluggable Factory* : au lancement, le loader lit les propriétés personnalisées de Tiled et enregistre un prototype par type dans une `Map<String, PlaceableElement>`. Quand le joueur pose un élément, la fabrique clone le prototype correspondant.
 
-  * On commence la partie avec un nombre défini de golds
-
-  * On peut obtenir des golds en construisant des batiments (sur des tuiles) qui en produisent passivement possibilitée de faire des classes pour séparer les batiments qui generent des golds de ceux qui n'en generent pas
-
-  * Elles seront utilisées pour construire/améliorer des batiments
-
-  * Pendant le gameplay il est possible de détruire ce qui se trouve sur les couche 2 et 1 mais pas a la couche 0 ca ne coute pas de gold de détruire un batiment, il faut ABSolument détruire des couches de haut en bas , si la couche 1 et 2 sont construites, on doit d'abord détruire la couche 2 puis détruire la couche 1
-
-  * On commence une partie avec x golds et pour en obtenir plus on doit connstruire certains batiments
-
-* Inspiration de City Skyline (dans le gameplay)
-
-## Idées pour l'implémentations :
-
-il faut utiliser des interfaces et classes abstraites
-
-## les patrons de conception qu'on va utiliser
-
-1. MVC — Model-View-Controller (Patron Hybride)
-   Problème résolu : Éviter de mélanger les règles du jeu (calculs d'or, validation des 3 couches de tuiles) avec le code d'affichage de LibGDX, et permettre aux membres du groupe de coder en parallèle sans conflits.
-
-Utilisation concrète :
-
-Model : Contient la grille de jeu, le stock d'or, la boucle de production passive et les règles de placement en Java pur (aucun import LibGDX).
-
-View : Gère uniquement le rendu isométrique de la carte et l'affichage de l'interface (HUD) via LibGDX.
-
-Controller : Récupère les clics souris, convertit les coordonnées écran en coordonnées de grille (x, y) et appelle les méthodes de construction ou de destruction du modèle.
-
-2. Pluggable Factory + Prototype (Patrons Hybride et de Création)
-   Problème résolu : Permettre d'ajouter ou de modifier des bâtiments et leurs règles directement depuis Tiled sans jamais recompiler le code Java, tout en garantissant que chaque bâtiment construit sur la carte soit une instance indépendante en mémoire.
-
-Utilisation concrète :
-
-Prototype : La classe abstraite `PlaceableElement` implémente `Cloneable` et sa méthode `clone()`. Elle stocke les caractéristiques lues depuis Tiled (`id`, `price`, `targetLayer`, `requiredGround`, `requiredInfra`).
-
-Pluggable Factory : Au lancement du jeu, le chargeur de carte lit les propriétés personnalisées définies dans Tiled et enregistre un prototype `PlaceableElement` par type dans un dictionnaire (`Map<String, PlaceableElement>`). Pendant la partie, lorsque le joueur pose un élément, la fabrique duplique le prototype correspondant via `clone()`.
-
-3. Observer (Patron Comportemental)
-   Problème résolu : Synchroniser l'affichage du compteur d'or et de la carte à l'écran lors de la production passive de ressources ou des achats, sans que le modèle n'ait de dépendance directe envers la vue.
-
-Utilisation concrète : Le GameModel (sujet observé) hérite de la classe abstraite Observable, qui maintient la liste des observateurs. Les vues (IsometricMapView et HudView) implémentent l'interface Observer : quand le modèle notifie un changement (or, tuile construite ou détruite), elles relisent son état et préparent leur affichage, sans que le modèle les connaisse.
+**3. Observer (patron comportemental)**
+- *Problème résolu* : mettre à jour le compteur d'or et la carte à l'écran (production passive, achats) sans que le modèle dépende de la vue.
+- *Mise en œuvre* : `GameModel` (le sujet observé) hérite de la classe abstraite `Observable`, qui tient la liste des observateurs. Les vues (`IsometricMapView`, `HudView`) implémentent l'interface `Observer` : quand le modèle notifie un changement (or, tuile construite ou détruite), elles relisent son état, sans que le modèle les connaisse.
 
 Nous n'ajoutons pas d'autre patron : chacun de ces quatre répond à un problème réel du projet, et un patron de plus compliquerait le code sans rien apporter.
 
-## Architecture du projet
+## 7. Architecture du projet
 
 Arborescence du dépôt.
 
@@ -548,7 +534,7 @@ public int getTileHeight()
 
 * Le projet est en **Java 21**.
 * Tout le code est en anglais, Javadoc comprise.
-* **Pas d'enum ni de `static`** (le prof trouve qu'ils cassent l'intérêt de la POO). Seule exception : le `main` du lanceur LibGDX.
+* **Pas d'enum ni de `static`** (le prof trouve qu'ils cassent l'intérêt de la POO). Seule exception : le code généré par gdx-liftoff dans le module `lwjgl3` (le `main` du lanceur et `StartupHelper`).
 * Le sol est un `String` (`"LAND"`, `"WATER"`) venant de Tiled. Le loader vérifie que chaque sol demandé existe dans la carte.
 * Un seul couple `requiredGround` / `requiredInfra` par élément : une route sur terre et une route sur pont sont deux prototypes (deux textures dans Tiled).
 * `PlaceableElement` vérifie elle-même ses règles avec `canBePlacedOn(String ground, String infraId)`. `Tile` vérifie que la couche visée et toutes celles au-dessus sont vides, puis range l'élément selon `getTargetLayer()` (voir « Ranger un élément dans la bonne couche de `Tile` »).

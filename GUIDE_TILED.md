@@ -2,11 +2,17 @@
 
 Ce guide explique comment créer une carte jouable avec l'éditeur [Tiled](https://www.mapeditor.org/), puis comment ajouter de nouveaux bâtiments et de nouveaux sols. **Tout se fait dans Tiled, sans écrire une ligne de Java.**
 
-- Pour jouer sur une nouvelle carte avec les éléments fournis : sections 1 à 5 (une dizaine de minutes).
-- Pour ajouter un bâtiment ou un sol : sections 6 à 8.
-- En cas d'erreur au lancement : section 11.
-
 Il faut Tiled 1.10 ou plus récent (la carte fournie a été faite avec Tiled 1.12.2). Les noms de menus sont ceux de la version anglaise de Tiled 1.12.
+
+## En bref : une carte jouable en 5 étapes
+
+1. *File > New > New Map…* : orientation **Isometric**, format **CSV**, tuiles **64 × 32** px. Enregistrer la carte dans `assets/maps`, par exemple `assets/maps/ma_carte.tmx`.
+2. *Map > Add External Tileset…* : choisir `assets/tilesets/advanced_first_tileset.tsx`.
+3. Renommer le calque de tuiles en **`ground`**, puis le remplir entièrement de sols (`LAND`, `WATER`).
+4. *Map > Map Properties…* : ajouter `mapName` (string), `startingBalance` (int), `incomeInterval` (float) et `goalBalance` (int).
+5. Lancer : `sh run.sh maps/ma_carte.tmx`, ou `run.bat maps\ma_carte.tmx` sous Windows. Si la carte contient une erreur, le message dit quoi corriger.
+
+La suite du guide détaille ces étapes (sections 1 à 5), explique comment ajouter un bâtiment ou un sol (sections 6 à 8) et sert de référence (sections 9 à 12).
 
 ## Sommaire
 
