@@ -23,6 +23,8 @@ import java.util.Objects;
 public class UrbanisGame extends ApplicationAdapter {
     private final String mapPath;
     private final String groundLayerName;
+    private final String infrastructureLayerName;
+    private final String constructionLayerName;
     // LibGDX objects can only be created once the window exists, in create(), not in the constructor.
     private MapLoadResult mapData;
     private GameModel model;
@@ -41,6 +43,8 @@ public class UrbanisGame extends ApplicationAdapter {
     public UrbanisGame(String mapPath) {
         this.mapPath = Objects.requireNonNull(mapPath, "mapPath must not be null");
         this.groundLayerName = "ground";
+        this.infrastructureLayerName = "infrastructure";
+        this.constructionLayerName = "construction";
     }
 
     /**
@@ -52,7 +56,7 @@ public class UrbanisGame extends ApplicationAdapter {
      */
     @Override
     public void create() {
-        mapData = new TiledMapLoader().load(mapPath, groundLayerName);
+        mapData = new TiledMapLoader().load(mapPath, groundLayerName, infrastructureLayerName, constructionLayerName);
         model = new GameModel(mapData.getGameMap(), mapData.getFactory(), mapData.getSettings());
 
         batch = new SpriteBatch();
