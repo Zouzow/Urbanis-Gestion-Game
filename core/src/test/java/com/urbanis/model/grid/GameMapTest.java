@@ -6,7 +6,7 @@ import com.urbanis.model.entity.NonIncomeElement;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-public class GameMapTest {
+class GameMapTest {
 
     private GameMap createSampleMap() {
         Tile[][] grid = new Tile[3][2];
@@ -19,7 +19,19 @@ public class GameMapTest {
     }
 
     @Test
-    public void isInsideChecksBoundaries() {
+    void constructorRejectsInvalidGrids() {
+        Tile land = new Tile("LAND");
+
+        Assertions.assertThrows(NullPointerException.class, () -> new GameMap(null));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new GameMap(new Tile[0][0]));
+        Assertions.assertThrows(IllegalArgumentException.class,
+            () -> new GameMap(new Tile[][] {{land, land}, {land}}));
+        Assertions.assertThrows(NullPointerException.class,
+            () -> new GameMap(new Tile[][] {{land, null}}));
+    }
+
+    @Test
+    void isInsideChecksBoundaries() {
         GameMap map = createSampleMap();
 
         Assertions.assertTrue(map.isInside(0, 0));
@@ -32,7 +44,15 @@ public class GameMapTest {
     }
 
     @Test
-    public void getTotalIncomeSumsAllTiles() {
+    void getTileOutsideTheMapThrows() {
+        GameMap map = createSampleMap();
+
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> map.getTile(3, 0));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> map.getTile(0, -1));
+    }
+
+    @Test
+    void getTotalIncomeSumsAllTiles() {
         GameMap map = createSampleMap();
         Assertions.assertEquals(0, map.getTotalIncome());
 

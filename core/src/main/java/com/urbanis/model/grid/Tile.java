@@ -7,7 +7,7 @@ import java.util.Objects;
  * Represents a single tile on the map with a base ground (layer 0)
  * and buildable layers above it (layer 1: infrastructure, layer 2: building/element).
  */
-public class Tile {
+public final class Tile {
 
     private final String ground;
     private final PlaceableElement[] layers;

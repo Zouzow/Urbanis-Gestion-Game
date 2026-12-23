@@ -5,7 +5,7 @@ import java.util.Objects;
 /**
  * Pure domain representation of the 2D grid of {@link Tile} objects.
  */
-public class GameMap {
+public final class GameMap {
 
     private final int width;
     private final int height;
