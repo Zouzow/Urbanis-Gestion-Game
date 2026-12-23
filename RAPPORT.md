@@ -8,7 +8,7 @@ Dépôt GitHub : <https://github.com/Zouzow/Urbanis-Gestion-Game>
 
 | Nom | Prénom | Numéro d'étudiant | Rôle |
 | :-- | :-- | :-- | :-- |
-| DEVILLE | Hugo | 22411738 | Développeur du modèle du jeu (`GameModel`, `GameSettings`, `PluggableFactory`), du contrôleur et de l'assemblage MVC ; architecture et documentation |
+| DEVILLE | Hugo | 22411738 | Développeur du modèle du jeu (`GameModel`, `GameSettings`, `PluggableFactory`), du contrôleur et de l'assemblage MVC ; contrats entre les parties et documentation |
 | BERMOND | Enzo | 22406710 | Développeur de la grille (`Tile`, `GameMap`) et du chargement des cartes Tiled (`TiledMapLoader`) |
 | RECAYTE | Rémi | 22408253 | Développeur des éléments constructibles (`entity`), du patron Observer et de l'affichage isométrique (`view`) |
 | GABEL | Marko | 22300582 | Développeur de la caméra (déplacement et zoom dans `IsometricMapView`, flèches et molette dans `GameController`) |
@@ -424,14 +424,15 @@ Les pourcentages sont une estimation approximative de la part de chacun dans le 
 
 | Membre | Contributions au code Java | Autres contributions | Part du travail |
 | :-- | :-- | :-- | :-- |
-| Hugo DEVILLE | `PluggableFactory`, `GameSettings`, `GameModel`, `GameController`, assemblage dans `UrbanisGame`, `HudPainter`, `TiledProperties` ; retouches des entités (`canBePlacedOn`, vérifications des paramètres), du loader et de la vue ; tests du modèle, du loader, du contrôleur et du HUD | Conception du jeu avec le groupe, architecture et contrats entre les parties (`Urbanis.md`), corrections du tileset, `GUIDE_TILED.md`, scripts de lancement, README, rapport | 30 % |
-| Enzo BERMOND | `Tile`, `GameMap` (avec leurs premiers tests), `TiledMapLoader`, `MapLoadResult` | Conception du jeu avec le groupe, carte et tileset Tiled, images des bâtiments et leur script (`tools/tiles_generator.py`) | 25 % |
-| Rémi RECAYTE | `Observable`, `Observer`, `PlaceableElement`, `Infrastructure`, `IncomeElement`, `NonIncomeElement`, `IsometricProjection` (avec ses tests), `IsometricMapView`, `HudView`, `BuildButton` | Conception du jeu avec le groupe, première version de la carte `first_map.tmx` | 25 % |
-| Marko GABEL | Déplacement et zoom de la caméra (`moveCamera`, `zoomCamera` dans `IsometricMapView`, flèches et molette dans `GameController`) | Conception du jeu avec le groupe, commandes de la caméra dans le README | 20 % |
+| Hugo DEVILLE | `PluggableFactory`, `GameSettings`, `GameModel`, `GameController`, assemblage dans `UrbanisGame`, `HudPainter`, `TiledProperties` ; retouches des entités (`canBePlacedOn`, vérifications des paramètres), du loader et de la vue ; tests du modèle, du loader, du contrôleur et du HUD | Conception du jeu et de l'architecture avec le groupe, rédaction des contrats entre les parties (`Urbanis.md`), corrections du tileset, `GUIDE_TILED.md`, scripts de lancement, README, rapport | 30 % |
+| Enzo BERMOND | `Tile`, `GameMap` (avec leurs premiers tests), `TiledMapLoader`, `MapLoadResult` | Conception du jeu et de l'architecture avec le groupe, carte et tileset Tiled, images des bâtiments et leur script (`tools/tiles_generator.py`) | 25 % |
+| Rémi RECAYTE | `Observable`, `Observer`, `PlaceableElement`, `Infrastructure`, `IncomeElement`, `NonIncomeElement`, `IsometricProjection` (avec ses tests), `IsometricMapView`, `HudView`, `BuildButton` | Conception du jeu et de l'architecture avec le groupe, première version de la carte `first_map.tmx` | 25 % |
+| Marko GABEL | Caméra : déplacement avec les flèches, à la même vitesse à l'écran quel que soit le zoom, et zoom borné avec la molette (`moveCamera` et `zoomCamera` dans `IsometricMapView`, commandes dans `GameController`). Séparation MVC respectée : le contrôleur reçoit la commande, la vue déplace la caméra, le modèle n'en sait rien | Conception du jeu et de l'architecture avec le groupe, commandes de la caméra dans le README | 20 % |
 
 **Organisation**
+- Les grandes décisions ont été prises à quatre, en appel ou pendant les séances de TD : le game design, l'architecture et le choix des patrons de conception. Chacun a ensuite développé sa partie.
 - Une branche par fonctionnalité, fusionnée dans `main` par une pull request.
-- Des contrats écrits à l'avance entre les parties (ce que renvoie le loader, l'API du modèle, les règles de la vue et du contrôleur), pour coder en parallèle sans se bloquer.
+- Des contrats entre les parties, rédigés par Hugo (ce que renvoie le loader, l'API du modèle, les règles de la vue et du contrôleur), pour coder en parallèle sans se bloquer.
 - Un journal des modifications dans `Compte_Rendu.md`.
 
 ---
