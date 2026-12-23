@@ -3,7 +3,6 @@ package com.urbanis.controller;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.GridPoint2;
-import com.badlogic.gdx.math.Vector3;
 import com.urbanis.HeadlessGdx;
 import com.urbanis.model.GameModel;
 import com.urbanis.model.GameSettings;
@@ -64,9 +63,7 @@ class GameControllerTest {
     }
 
     private GridPoint2 cellBehind(GridPoint2 screenPoint) {
-        Vector3 point = new Vector3(screenPoint.x, screenPoint.y, 0f);
-        mapView.getCamera().unproject(point);
-        GridPoint2 cell = mapView.getProjection().worldToGrid(point.x, point.y);
+        GridPoint2 cell = mapView.screenToGrid(screenPoint.x, screenPoint.y);
         Assertions.assertTrue(model.isInside(cell.x, cell.y), "The test needs a tile behind this point.");
         return cell;
     }
@@ -84,6 +81,19 @@ class GameControllerTest {
 
         Assertions.assertEquals("TREE", model.getElement(cell.x, cell.y, 2).getId());
         Assertions.assertEquals(90, model.getBalance());
+    }
+
+    @Test
+    void aClickReachesTheTileDisplayedAtThisPoint() {
+        // The center of the screen shows the top corner of tile (20, 20), which is 32 pixels high.
+        Assertions.assertEquals(new GridPoint2(20, 20), mapView.screenToGrid(640, 376));
+        // One tile to the right on screen is one column more and one row less.
+        Assertions.assertEquals(new GridPoint2(21, 19), mapView.screenToGrid(704, 376));
+
+        // Zoomed out twice, the same tile is only 16 pixels high.
+        mapView.zoomCamera(1f);
+        Assertions.assertEquals(new GridPoint2(20, 20), mapView.screenToGrid(640, 368));
+        Assertions.assertEquals(new GridPoint2(21, 19), mapView.screenToGrid(672, 368));
     }
 
     @Test

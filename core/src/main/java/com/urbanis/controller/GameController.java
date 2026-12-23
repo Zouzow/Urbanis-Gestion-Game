@@ -4,7 +4,6 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.math.GridPoint2;
-import com.badlogic.gdx.math.Vector3;
 import com.urbanis.model.GameModel;
 import com.urbanis.view.HudView;
 import com.urbanis.view.IsometricMapView;
@@ -25,8 +24,6 @@ public final class GameController extends InputAdapter {
     private final GameModel model;
     private final IsometricMapView mapView;
     private final HudView hud;
-    // Reused for every click because Camera.unproject overwrites the vector it receives.
-    private final Vector3 touchPoint;
     // In screen pixels per second at zoom 1.
     private final float cameraSpeed = 400f;
     private final float zoomStep = 0.1f;
@@ -37,7 +34,7 @@ public final class GameController extends InputAdapter {
      * No element is selected at first.
      *
      * @param model   the game model to act on
-     * @param mapView the map view, whose camera and projection convert a click into a tile
+     * @param mapView the map view, which converts a click into a tile and holds the camera
      * @param hud     the HUD, which holds the build buttons and displays refusals
      * @throws NullPointerException if any argument is {@code null}
      */
@@ -45,7 +42,6 @@ public final class GameController extends InputAdapter {
         this.model = Objects.requireNonNull(model, "model must not be null");
         this.mapView = Objects.requireNonNull(mapView, "mapView must not be null");
         this.hud = Objects.requireNonNull(hud, "hud must not be null");
-        this.touchPoint = new Vector3();
     }
 
     /**
@@ -78,7 +74,7 @@ public final class GameController extends InputAdapter {
         if (selectedElementId == null || hud.covers(screenX, screenY)) {
             return false;
         }
-        GridPoint2 cell = toGrid(screenX, screenY);
+        GridPoint2 cell = mapView.screenToGrid(screenX, screenY);
         if (model.construct(cell.x, cell.y, selectedElementId)) {
             hud.clearMessage();
         } else {
@@ -91,7 +87,7 @@ public final class GameController extends InputAdapter {
         if (hud.covers(screenX, screenY)) {
             return false;
         }
-        GridPoint2 cell = toGrid(screenX, screenY);
+        GridPoint2 cell = mapView.screenToGrid(screenX, screenY);
         model.destroyTopLayer(cell.x, cell.y);
         return true;
     }
@@ -104,12 +100,6 @@ public final class GameController extends InputAdapter {
             selectedElementId = elementId;
         }
         hud.setSelectedElementId(selectedElementId);
-    }
-
-    private GridPoint2 toGrid(int screenX, int screenY) {
-        touchPoint.set(screenX, screenY, 0f);
-        mapView.getCamera().unproject(touchPoint);
-        return mapView.getProjection().worldToGrid(touchPoint.x, touchPoint.y);
     }
 
     /**
