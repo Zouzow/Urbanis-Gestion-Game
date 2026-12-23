@@ -13,8 +13,6 @@ Dépôt GitHub : <https://github.com/Zouzow/Urbanis-Gestion-Game>
 | RECAYTE | Rémi | 22408253 | Développeur des éléments constructibles (`entity`), du patron Observer et de l'affichage isométrique (`view`) |
 | GABEL | Marko | 22300582 | Développeur de la caméra (déplacement et zoom dans `IsometricMapView`, flèches et molette dans `GameController`) |
 
-> **[À SUPPRIMER AVANT LE RENDU]** Le prof pénalise un nom ou un numéro manquant ou mal écrit. Chacun vérifie sa ligne. Chaque membre doit aussi avoir contribué au **code Java** : un rôle sans code Java est pénalisé.
-
 ## En bref
 
 - **Le jeu** : un jeu de gestion de ville en vue isométrique. On construit sur une grille à trois couches (sol, infrastructure, construction), on dépense de l'or et on en gagne grâce aux bâtiments producteurs.
@@ -56,7 +54,7 @@ Nous avons choisi un **jeu de gestion de ville en vue isométrique**, inspiré d
 | JUnit | 6.1.3 | Tests unitaires du modèle |
 | Git et GitHub | — | Versions, une branche par fonctionnalité, pull requests relues |
 | gdx-liftoff | — | Génération du squelette du projet LibGDX |
-| IDE | **[À COMPLÉTER : IntelliJ IDEA, VS Code…]** | Développement |
+| IntelliJ IDEA | — | Développement |
 
 ### Fonctionnalités implémentées
 
@@ -394,10 +392,10 @@ Les pourcentages sont une estimation approximative de la part de chacun dans le 
 
 | Membre | Contributions au code Java | Autres contributions | Part du travail |
 | :-- | :-- | :-- | :-- |
-| Hugo DEVILLE | `PluggableFactory`, `GameSettings`, `GameModel` (avec leurs tests), `GameController`, assemblage dans `UrbanisGame` ; retouches des entités (`canBePlacedOn`, vérifications des paramètres) | Architecture et contrats entre les parties (`Urbanis.md`), relecture des pull requests, corrections du loader et du tileset, `GUIDE_TILED.md`, scripts de lancement, README, rapport | 30 % |
-| Enzo BERMOND | `Tile`, `GameMap`, `TiledMapLoader`, `MapLoadResult` | Carte et tileset Tiled, images des bâtiments et leur script (`tools/tiles_generator.py`) | 25 % |
-| Rémi RECAYTE | `Observable`, `Observer`, `PlaceableElement`, `Infrastructure`, `IncomeElement`, `NonIncomeElement` (avec leurs tests), `IsometricProjection`, `IsometricMapView`, `HudView` | **[À COMPLÉTER]** | 25 % |
-| Marko GABEL | Déplacement et zoom de la caméra (`moveCamera`, `zoomCamera` dans `IsometricMapView`, flèches et molette dans `GameController`) | **[À COMPLÉTER]** | 20 % |
+| Hugo DEVILLE | `PluggableFactory`, `GameSettings`, `GameModel` (avec leurs tests), `GameController`, assemblage dans `UrbanisGame` ; retouches des entités (`canBePlacedOn`, vérifications des paramètres) | Conception du jeu avec le groupe, architecture et contrats entre les parties (`Urbanis.md`), relecture des pull requests, corrections du loader et du tileset, `GUIDE_TILED.md`, scripts de lancement, README, rapport | 30 % |
+| Enzo BERMOND | `Tile`, `GameMap`, `TiledMapLoader`, `MapLoadResult` | Conception du jeu avec le groupe, carte et tileset Tiled, images des bâtiments et leur script (`tools/tiles_generator.py`) | 25 % |
+| Rémi RECAYTE | `Observable`, `Observer`, `PlaceableElement`, `Infrastructure`, `IncomeElement`, `NonIncomeElement` (avec leurs tests), `IsometricProjection`, `IsometricMapView`, `HudView` | Conception du jeu avec le groupe, première version de la carte `first_map.tmx` | 25 % |
+| Marko GABEL | Déplacement et zoom de la caméra (`moveCamera`, `zoomCamera` dans `IsometricMapView`, flèches et molette dans `GameController`) | Conception du jeu avec le groupe, commandes de la caméra dans le README | 20 % |
 
 **Organisation**
 - Une branche par fonctionnalité, fusionnée dans `main` par une pull request relue.
