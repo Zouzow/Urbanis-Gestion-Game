@@ -149,7 +149,11 @@ Utiliser des interfaces et des classes abstraites.
 - *Problème résolu* : mettre à jour le compteur d'or et la carte à l'écran (production passive, achats) sans que le modèle dépende de la vue.
 - *Mise en œuvre* : `GameModel` (le sujet observé) hérite de la classe abstraite `Observable`, qui tient la liste des observateurs. Les vues (`IsometricMapView`, `HudView`) implémentent l'interface `Observer` : quand le modèle notifie un changement (or, tuile construite ou détruite), elles relisent son état, sans que le modèle les connaisse.
 
-Nous n'ajoutons pas d'autre patron : chacun de ces quatre répond à un problème réel du projet, et un patron de plus compliquerait le code sans rien apporter.
+**4. Memento (patron comportemental)**
+- *Problème résolu* : sauvegarder une partie et la recharger, sans ajouter au modèle des setters publics sur l'or ou la grille.
+- *Mise en œuvre* : `GameModel` crée un `GameSave` avec `save()` et y revient avec `restore(save)`. Dans le cours, c'est le Memento qui a la méthode `restore()` et connaît son objet d'origine. Ici, un `GameSave` relu depuis un fichier ne connaît aucune partie : c'est donc le modèle qui le reçoit. Pas d'historique, car on n'a pas besoin d'annuler.
+
+Nous n'ajoutons pas d'autre patron : chacun de ces cinq répond à un problème réel du projet, et un patron de plus compliquerait le code sans rien apporter.
 
 ## 7. Architecture du projet
 
@@ -173,8 +177,8 @@ Urbanis-Gestion-Game/
 │   │   │   ├── Observer.java
 │   │   │   └── Observable.java
 │   │   ├── grid/                 <-- Carte et règles de validation des 3 couches
-│   │   │   ├── GameMap.java      <-- Grille 2D de Tile + revenu total de la carte
-│   │   │   └── Tile.java         <-- Sol (String) + tableau des couches 1 et 2 : canPlace(), place(), destroyTopLayer(), getIncome()
+│   │   │   ├── GameMap.java      <-- Grille 2D de Tile + revenu total de la carte, copyGrounds()
+│   │   │   └── Tile.java         <-- Sol (String) + tableau des couches 1 et 2 : canPlace(), place(), destroyTopLayer(), getIncome(), getElements()
 │   │   ├── entity/               <-- Hiérarchie POO & Patron Prototype (4 fichiers)
 │   │   │   ├── PlaceableElement.java <-- Classe abstraite (Cloneable) : id, price, targetLayer, requiredGround, requiredInfra, getIncome() = 0 par défaut
 │   │   │   ├── Infrastructure.java   <-- Couche 1 (Béton, Pont), requiredInfra = "EMPTY"
@@ -183,7 +187,9 @@ Urbanis-Gestion-Game/
 │   │   ├── factory/              <-- Patron Pluggable Factory
 │   │   │   └── PluggableFactory.java <-- Map<String, PlaceableElement> + méthode build(String id)
 │   │   ├── GameSettings.java     <-- Réglages de la partie lus dans Tiled, vérifiés à la création
-│   │   └── GameModel.java        <-- Or, timer de revenus, construct(x, y, id), destroyTopLayer(x, y)
+│   │   ├── GameSave.java         <-- Patron Memento : état d'une partie sauvegardée (or, temps, éléments posés)
+│   │   ├── SavedElement.java     <-- Un élément d'un GameSave : x, y, id
+│   │   └── GameModel.java        <-- Or, timer de revenus, construct(x, y, id), destroyTopLayer(x, y), save(), restore(save)
 │   │
 │   ├── loader/                   <-- Pont entre Tiled et le jeu (Utilise LibGDX)
 │   │   ├── TiledMapLoader.java   <-- Parse le .tmx / .tsx, remplit la factory et extrait les textures
@@ -230,6 +236,7 @@ Urbanis-Gestion-Game/
 | `place(PlaceableElement element)` | Si `canPlace` est vrai, range l'élément dans `layers[element.getTargetLayer() - 1]` et renvoie `true`. Sinon, ne change rien et renvoie `false`. |
 | `destroyTopLayer()` | Vide la couche occupée **la plus haute** et renvoie `true`. Renvoie `false` si les couches 1 et 2 sont vides. Le sol ne se détruit jamais. |
 | `getIncome()` | Additionne `getIncome()` de chaque couche occupée (polymorphisme : une infrastructure renvoie 0). |
+| `getElements()` | Renvoie les éléments posés, du bas vers le haut, dans une nouvelle liste. Sert à sauvegarder la partie : reposés dans cet ordre, chacun retrouve l'infrastructure qu'il exige. |
 | `getGround()`, `getElement(int layer)` | Lecture, pour les règles du modèle et pour la vue. |
 
 Conséquences directes, sans cas particulier dans le code :
@@ -257,7 +264,7 @@ Cette section fixe ce que chaque partie fournit aux autres, pour que chacun puis
 | Entités | `model/entity` | Rémi (retouches faites par Hugo, PR #7) |
 | Factory | `model/factory` | Hugo |
 | Grille (`Tile`, `GameMap`) | `model/grid` | Enzo |
-| Modèle de jeu (`GameModel`, `GameSettings`) | `model` | Hugo |
+| Modèle de jeu (`GameModel`, `GameSettings`, `GameSave`, `SavedElement`) | `model` | Hugo |
 | Loader et contrat Tiled | `loader` | Enzo (`GUIDE_TILED.md` : Hugo) |
 | Vue (carte et HUD) | `view` | Rémi |
 | Contrôleur | `controller` | Hugo |
@@ -373,6 +380,23 @@ Erreurs :
 
 Un refus normal du jeu (clic hors de la carte, pas assez d'or, case occupée) n'est **pas** une exception : la méthode renvoie `false`.
 
+### Sauvegarde (patron Memento)
+
+| Méthode | Comportement |
+| :-- | :-- |
+| `GameSave save()` | Renvoie l'état actuel de la partie, sans la changer. |
+| `void restore(GameSave save)` | Remet la partie dans cet état. Les éléments suivent les règles de pose habituelles, sans être payés de nouveau. Si l'un d'eux est inconnu ou ne va pas sur sa case : `IllegalArgumentException`, et la partie en cours reste intacte. |
+
+```java
+public GameSave(int balance, float timeSinceLastIncome, List<SavedElement> elements)
+public SavedElement(int x, int y, String id)
+```
+
+* `GameSave` et `SavedElement` ne peuvent pas être modifiés. Chaque paramètre a son getter.
+* Ils vérifient leurs valeurs, avec une `IllegalArgumentException` : `balance` négatif, `timeSinceLastIncome` négatif, infini ou `NaN`, `id` `null` ou vide.
+* Pour chaque case, `getElements()` donne la couche 1 avant la couche 2. Il faut garder cet ordre.
+* Un `GameSave` ne contient que ce qui change pendant la partie : les sols, les prix et les réglages viennent de Tiled.
+
 ### Questions (pour le HUD)
 
 Elles ne modifient rien. Le HUD les utilise pour afficher la raison d'un refus, sans enum de résultat.
@@ -404,7 +428,7 @@ La vue lit tout par `GameModel`, sans accès direct au `GameMap` ni aux `Tile` :
 
 ### Notifications (patron Observer)
 
-`GameModel` appelle `notifyObservers()` après chaque changement d'état : une construction réussie, une destruction réussie, un revenu encaissé. Un refus ne notifie personne. `advanceTime` notifie au plus une fois par appel, même si plusieurs revenus sont versés, et seulement si le solde a changé.
+`GameModel` appelle `notifyObservers()` après chaque changement d'état : une construction réussie, une destruction réussie, un revenu encaissé, une partie restaurée. Un refus ne notifie personne. `advanceTime` notifie au plus une fois par appel, même si plusieurs revenus sont versés, et seulement si le solde a changé.
 
 `Observer.update()` ne transmet aucune donnée : chaque observateur relit ce dont il a besoin avec les méthodes de lecture ci-dessus.
 
