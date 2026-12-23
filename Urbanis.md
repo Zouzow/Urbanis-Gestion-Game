@@ -535,7 +535,7 @@ public int getTileHeight()
 `UrbanisGame` est le seul endroit qui connaît toutes les parties :
 
 1. `create()` :
-   * charge la carte avec `new TiledMapLoader().load(cheminDeLaCarte, nomDuCalqueDeSol)` ;
+   * charge la carte avec `new TiledMapLoader().load(cheminDeLaCarte, "ground", "infrastructure", "construction")` ;
    * crée `new GameModel(result.getGameMap(), result.getFactory(), result.getSettings())` ;
    * crée le `SpriteBatch` et `new IsometricProjection(result.getTileWidth(), result.getTileHeight())` ;
    * crée `new IsometricMapView(model, result.getTextures(), projection)` et `new HudView(model, result.getTextures())`, puis **les inscrit** avec `model.addObserver(mapView)` et `model.addObserver(hud)` ;
