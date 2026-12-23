@@ -19,17 +19,23 @@ public abstract class PlaceableElement implements Cloneable {
     /**
      * Creates a new buildable element.
      *
-     * @param id             unique identifier (e.g., {@code "CONCRETE"}, {@code "FARM"})
+     * @param id             unique identifier (e.g., {@code "CONCRETE"}, {@code "FARM"}), other than the
+     *                       reserved word {@code "EMPTY"}
      * @param price          purchase cost in golds (greater than or equal to 0)
      * @param targetLayer    destination layer on the tile (at least {@code 1}; the tile checks that this layer exists)
      * @param requiredGround required terrain on layer 0 (e.g., {@code "LAND"} or {@code "WATER"})
      * @param requiredInfra  required infrastructure on layer 1 (e.g., {@code "EMPTY"}, {@code "CONCRETE"}, or {@code "BRIDGE"})
      * @throws NullPointerException     if {@code id}, {@code requiredGround}, or {@code requiredInfra} is {@code null}
-     * @throws IllegalArgumentException if {@code price} is negative or {@code targetLayer} is lower than {@code 1}
+     * @throws IllegalArgumentException if {@code id} is {@code "EMPTY"}, {@code price} is negative
+     *                                  or {@code targetLayer} is lower than {@code 1}
      */
     protected PlaceableElement(String id, int price, int targetLayer,
                                String requiredGround, String requiredInfra) {
         this.id = Objects.requireNonNull(id, "id must not be null");
+        // Otherwise, a layer 1 holding this element would be taken for an empty one.
+        if ("EMPTY".equals(id)) {
+            throw new IllegalArgumentException("The id EMPTY is reserved: it means that layer 1 is empty.");
+        }
         if (price < 0) {
             throw new IllegalArgumentException("Price cannot be negative for element: " + id);
         }
@@ -69,6 +75,15 @@ public abstract class PlaceableElement implements Cloneable {
         Objects.requireNonNull(ground, "ground must not be null");
         Objects.requireNonNull(infraId, "infraId must not be null");
         return requiredGround.equals(ground) && requiredInfra.equals(infraId);
+    }
+
+    /**
+     * Tells whether this element must be placed on an infrastructure.
+     *
+     * @return {@code true} if an element is required on layer 1, {@code false} if layer 1 must be empty
+     */
+    public boolean requiresInfrastructure() {
+        return !"EMPTY".equals(requiredInfra);
     }
 
     /**

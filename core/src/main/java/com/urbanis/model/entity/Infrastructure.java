@@ -15,7 +15,7 @@ public class Infrastructure extends PlaceableElement {
      * @param price          purchase cost in golds (greater than or equal to 0)
      * @param requiredGround required terrain on layer 0 ({@code "LAND"} or {@code "WATER"})
      * @throws NullPointerException     if {@code id} or {@code requiredGround} is {@code null}
-     * @throws IllegalArgumentException if {@code price} is negative
+     * @throws IllegalArgumentException if {@code id} is {@code "EMPTY"} or {@code price} is negative
      */
     public Infrastructure(String id, int price, String requiredGround) {
         super(id, price, 1, requiredGround, "EMPTY");

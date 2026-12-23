@@ -240,6 +240,7 @@ public final class TiledMapLoader {
         // From here on, error messages also give the id of the tile.
         TiledProperties properties = new TiledProperties(tile.getProperties(), owner + " ('" + id + "')");
         int layer = properties.readInt("layer");
+        // The model refuses this id too, but only for elements and without knowing the tile.
         if ("EMPTY".equals(id)) {
             throw new IllegalArgumentException(
                 "The " + properties.getOwner() + " uses a reserved id: EMPTY means that layer 1 is empty.");
@@ -255,6 +256,7 @@ public final class TiledMapLoader {
         textures.put(id, tile.getTextureRegion());
 
         if (layer == 0) {
+            properties.checkNames(List.of("id", "layer"));
             availableGrounds.add(id);
         } else {
             factory.addPrototype(createPrototype(id, layer, properties));
@@ -267,6 +269,7 @@ public final class TiledMapLoader {
                 "Property 'layer' on " + properties.getOwner() + ": expected 0 (ground), 1 (infrastructure) "
                     + "or 2 (construction), got " + layer + ".");
         }
+        properties.checkNames(List.of("id", "layer", "price", "requiredGround", "requiredInfra", "income"));
         int price = properties.readInt("price");
         String requiredGround = properties.readString("requiredGround");
         if (layer == 1) {
@@ -375,9 +378,8 @@ public final class TiledMapLoader {
                 throw new IllegalArgumentException(
                     "Element '" + element.getId() + "' requires an unknown ground: " + requiredGround);
             }
-            String requiredInfra = element.getRequiredInfra();
-            if (!"EMPTY".equals(requiredInfra)) {
-                checkInfrastructure(element, findInfrastructure(factory, requiredInfra));
+            if (element.requiresInfrastructure()) {
+                checkInfrastructure(element, findInfrastructure(factory, element.getRequiredInfra()));
             }
         }
     }
