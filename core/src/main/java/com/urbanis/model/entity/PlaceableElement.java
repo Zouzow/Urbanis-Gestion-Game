@@ -104,6 +104,38 @@ public abstract class PlaceableElement implements Cloneable {
     }
 
     /**
+     * Compares this element to the specified object. The result is {@code true} if and only if
+     * the argument is not {@code null}, is of the exact same class, and has the same unique
+     * identifier ({@code id}).
+     *
+     * @param obj the object to compare this {@code PlaceableElement} against
+     * @return {@code true} if the given object represents an equivalent element, {@code false} otherwise
+     */
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) {
+            return true;
+        }
+        if (obj == null || getClass() != obj.getClass()) {
+            return false;
+        }
+        PlaceableElement other = (PlaceableElement) obj;
+        return id.equals(other.id);
+    }
+
+    /**
+     * Returns a hash code value for this element, computed exclusively from its unique
+     * identifier ({@code id}) to remain consistent with {@link #equals(Object)}.
+     *
+     * @return a hash code value for this object
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(id);
+    }
+
+
+    /**
      * Returns the unique identifier of this element, as defined in Tiled.
      *
      * @return the identifier (e.g., {@code "CONCRETE"})
