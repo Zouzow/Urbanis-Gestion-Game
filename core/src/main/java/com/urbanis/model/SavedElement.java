@@ -26,14 +26,29 @@ public final class SavedElement {
         this.id = id;
     }
 
+    /**
+     * Returns the column of the tile where this element is placed.
+     *
+     * @return the column coordinate
+     */
     public int getX() {
         return x;
     }
 
+    /**
+     * Returns the row of the tile where this element is placed.
+     *
+     * @return the row coordinate
+     */
     public int getY() {
         return y;
     }
 
+    /**
+     * Returns the identifier of the saved element.
+     *
+     * @return the element identifier
+     */
     public String getId() {
         return id;
     }

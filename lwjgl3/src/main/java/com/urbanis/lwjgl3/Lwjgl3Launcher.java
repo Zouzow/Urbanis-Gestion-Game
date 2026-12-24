@@ -14,6 +14,13 @@ import com.urbanis.UrbanisGame;
  * recompiling.
  */
 public class Lwjgl3Launcher {
+
+    /**
+     * Prevents instantiation of this launcher class.
+     */
+    private Lwjgl3Launcher() {
+    }
+
     /**
      * Opens the game window on the map given as first argument, or on the default map.
      *

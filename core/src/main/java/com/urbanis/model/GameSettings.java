@@ -54,6 +54,11 @@ public final class GameSettings {
         return mapName;
     }
 
+    /**
+     * Returns the initial gold balance defined for the map.
+     *
+     * @return the starting balance in golds
+     */
     public int getStartingBalance() {
         return startingBalance;
     }

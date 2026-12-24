@@ -58,14 +58,29 @@ public final class MapLoadResult implements Disposable {
         this.tileHeight = tileHeight;
     }
 
+    /**
+     * Returns the loaded game map.
+     *
+     * @return the {@link GameMap} instance
+     */
     public GameMap getGameMap() {
         return gameMap;
     }
 
+    /**
+     * Returns the factory populated with the map's element prototypes.
+     *
+     * @return the {@link PluggableFactory} instance
+     */
     public PluggableFactory getFactory() {
         return factory;
     }
 
+    /**
+     * Returns the game settings loaded from the map properties.
+     *
+     * @return the {@link GameSettings} instance
+     */
     public GameSettings getSettings() {
         return settings;
     }
@@ -79,10 +94,20 @@ public final class MapLoadResult implements Disposable {
         return textures;
     }
 
+    /**
+     * Returns the width of a tile in pixels.
+     *
+     * @return the tile width in pixels
+     */
     public int getTileWidth() {
         return tileWidth;
     }
 
+    /**
+     * Returns the height of a tile in pixels.
+     *
+     * @return the tile height in pixels
+     */
     public int getTileHeight() {
         return tileHeight;
     }

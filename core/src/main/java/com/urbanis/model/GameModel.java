@@ -229,6 +229,11 @@ public class GameModel extends Observable {
         return settings.hasGoal() && balance >= settings.getGoalBalance();
     }
 
+    /**
+     * Returns the player's current gold balance.
+     *
+     * @return the current balance in golds
+     */
     public int getBalance() {
         return balance;
     }
@@ -251,10 +256,20 @@ public class GameModel extends Observable {
         return settings.getMapName();
     }
 
+    /**
+     * Returns the width of the map in tiles.
+     *
+     * @return the map width
+     */
     public int getMapWidth() {
         return map.getWidth();
     }
 
+    /**
+     * Returns the height of the map in tiles.
+     *
+     * @return the map height
+     */
     public int getMapHeight() {
         return map.getHeight();
     }

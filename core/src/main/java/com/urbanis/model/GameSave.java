@@ -40,6 +40,11 @@ public final class GameSave {
         this.elements = List.copyOf(elements);
     }
 
+    /**
+     * Returns the saved gold balance.
+     *
+     * @return the balance in golds
+     */
     public int getBalance() {
         return balance;
     }
