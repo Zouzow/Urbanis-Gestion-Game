@@ -226,7 +226,7 @@ Quelques règles à connaître :
 - une tuile du jeu n'accepte que les propriétés de ce tableau, et un sol seulement `id` et `layer` : une propriété en trop ou mal écrite (`incomme` au lieu de `income`) est refusée ;
 - `EMPTY` est un mot réservé : il désigne une couche 1 vide. Une tuile qui a cet `id` est refusée ;
 - un `id` court (une dizaine de lettres) s'affiche en entier dans le menu, un `id` plus long y est raccourci avec « ... » ;
-- le type déclaré dans Tiled importe peu : le jeu lit la valeur et refuse avec un message clair une valeur qui n'est pas un nombre là où il en faut un.
+- il faut choisir dans Tiled le type indiqué dans le tableau. En particulier, un nombre entier (`price`, `income`, `layer`) déclaré en `float` est refusé, même s'il vaut `50` : le jeu lit alors `50.0`.
 
 ### Éléments fournis
 
@@ -301,7 +301,7 @@ Les messages désignent les tuiles et les cases avec les numéros affichés par 
 | `Missing property 'price' on tile …` (ou `layer`, `requiredGround`, `requiredInfra`) | Propriété obligatoire absente | Section 10 |
 | `... defines the 'layer' property but is missing 'id'` | Tuile avec `layer` sans `id` | Ajouter l'`id` |
 | `Unexpected property 'X' on tile …` | Propriété mal écrite, ou qui n'existe pas pour cette couche (`price` sur un sol, par exemple) | Corriger son nom, ou la supprimer |
-| `... an integer is expected, got …` | Valeur qui n'est pas un nombre entier | Écrire un entier : `100`, pas `cent` ni `100.5` |
+| `... an integer is expected, got …` | Valeur qui n'est pas un nombre entier, ou propriété de type float | Écrire un entier (`100`, pas `cent` ni `100.5`), avec le type int |
 | `Property 'layer' … expected 0 (ground), 1 (infrastructure) or 2 (construction)` | `layer` invalide | Mettre 0, 1 ou 2 |
 | `... uses an id that another tile already uses` | Deux tuiles avec le même `id` | Donner un `id` unique à chacune |
 | `... uses a reserved id` | Tuile dont l'`id` est `EMPTY` | Choisir un autre `id` |
