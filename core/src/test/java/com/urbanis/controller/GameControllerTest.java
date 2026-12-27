@@ -137,4 +137,16 @@ class GameControllerTest {
         click(topBarPoint, Input.Buttons.RIGHT);
         Assertions.assertNotNull(model.getElement(cell.x, cell.y, 2));
     }
+
+    @Test
+    void theMouseWheelZoomsTheMap() {
+        Assertions.assertTrue(controller.scrolled(0f, 1f));
+        Assertions.assertEquals(1.1f, mapView.getCamera().zoom, 0.001f);
+
+        Assertions.assertTrue(controller.scrolled(0f, -1f));
+        Assertions.assertEquals(1f, mapView.getCamera().zoom, 0.001f);
+
+        Assertions.assertFalse(controller.scrolled(1f, 0f));
+        Assertions.assertEquals(1f, mapView.getCamera().zoom, 0.001f);
+    }
 }
