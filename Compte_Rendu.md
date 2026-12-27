@@ -67,3 +67,4 @@ On a commencé à regarder quelles propriétés seraient intéressantes à ajout
 | 27/12/2026 | Tests de la caméra : position de départ, déplacement, zoom, limites et molette (152 tests) |
 | 27/12/2026 | Sauvegarde de la partie en JSON : F5 pour sauvegarder, F9 pour charger, un fichier par carte (160 tests) |
 | 27/12/2026 | Documents mis à jour pour la sauvegarde en JSON et les tests de la caméra : rapport, README, `GUIDE_TILED.md`, `Urbanis.md` et les deux diagrammes de classes |
+| 27/12/2026 | Scripts de lancement : `run.sh` et `run.bat` acceptent une carte dont le nom contient des espaces |
