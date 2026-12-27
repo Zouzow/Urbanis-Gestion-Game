@@ -1,6 +1,7 @@
 package com.urbanis.controller;
 
 import com.badlogic.gdx.Input;
+import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.GridPoint2;
 import com.urbanis.HeadlessGdx;
@@ -10,6 +11,7 @@ import com.urbanis.model.entity.NonIncomeElement;
 import com.urbanis.model.factory.PluggableFactory;
 import com.urbanis.model.grid.GameMap;
 import com.urbanis.model.grid.Tile;
+import com.urbanis.storage.SaveFile;
 import com.urbanis.view.HudView;
 import com.urbanis.view.IsometricMapView;
 import com.urbanis.view.IsometricProjection;
@@ -17,14 +19,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
-import java.util.Map;
-
-import com.badlogic.gdx.files.FileHandle;
-import com.urbanis.storage.SaveFile;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.Map;
 
 /**
  * Unit tests for {@link GameController}, with the real model and views but without a window.
@@ -43,8 +41,8 @@ class GameControllerTest {
     private HudView hud;
     private GameController controller;
 
-    @TempDir Path tempDir;
-    private SaveFile saveFile;
+    @TempDir
+    Path tempDir;
 
     @BeforeEach
     void setUp() {
@@ -64,9 +62,8 @@ class GameControllerTest {
         mapView = new IsometricMapView(model, textures, new IsometricProjection(64, 32));
         hud = new HudView(model, textures);
 
-        saveFile = new SaveFile(new FileHandle(tempDir.resolve("test_save.json").toFile()));
+        SaveFile saveFile = new SaveFile(new FileHandle(tempDir.resolve("test_save.json").toFile()));
         controller = new GameController(model, mapView, hud, saveFile);
-
     }
 
     @AfterEach

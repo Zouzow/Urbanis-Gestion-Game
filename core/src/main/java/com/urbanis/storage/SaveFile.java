@@ -95,16 +95,16 @@ public final class SaveFile {
             JsonValue timeNode = root.get("timeSinceLastIncome");
             JsonValue elementsNode = root.get("elements");
 
-            if (!balanceNode.isNumber() || balanceNode.isString()) {
+            if (!balanceNode.isNumber()) {
                 throw new IllegalArgumentException("Field 'balance' must be an integer.");
             }
-            if (!timeNode.isNumber() || timeNode.isString()) {
+            if (!timeNode.isNumber()) {
                 throw new IllegalArgumentException("Field 'timeSinceLastIncome' must be a number.");
             }
             if (!elementsNode.isArray()) {
                 throw new IllegalArgumentException("Field 'elements' must be an array.");
             }
-            
+
             int balance = balanceNode.asInt();
             float timeSinceLastIncome = timeNode.asFloat();
             List<SavedElement> elements = new ArrayList<>();
@@ -119,7 +119,7 @@ public final class SaveFile {
                 JsonValue xNode = entry.get("x");
                 JsonValue yNode = entry.get("y");
                 JsonValue idNode = entry.get("id");
-                if (!xNode.isNumber() || xNode.isString() || !yNode.isNumber() || yNode.isString()) {
+                if (!xNode.isNumber() || !yNode.isNumber()) {
                     throw new IllegalArgumentException("Saved element coordinates must be integers.");
                 }
                 if (!idNode.isString()) {

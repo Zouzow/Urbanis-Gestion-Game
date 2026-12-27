@@ -2,18 +2,18 @@ package com.urbanis;
 
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.urbanis.controller.GameController;
 import com.urbanis.loader.MapLoadResult;
 import com.urbanis.loader.TiledMapLoader;
 import com.urbanis.model.GameModel;
+import com.urbanis.storage.SaveFile;
 import com.urbanis.view.HudView;
 import com.urbanis.view.IsometricMapView;
 import com.urbanis.view.IsometricProjection;
 import java.util.Objects;
-import com.badlogic.gdx.files.FileHandle;
-import com.urbanis.storage.SaveFile;
 
 /**
  * Entry point of the game shared by all platforms: assembles the model, the views and the

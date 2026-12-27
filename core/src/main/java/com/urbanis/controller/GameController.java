@@ -5,11 +5,11 @@ import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.math.GridPoint2;
 import com.urbanis.model.GameModel;
+import com.urbanis.model.GameSave;
+import com.urbanis.storage.SaveFile;
 import com.urbanis.view.HudView;
 import com.urbanis.view.IsometricMapView;
 import java.util.Objects;
-import com.urbanis.model.GameSave;
-import com.urbanis.storage.SaveFile;
 
 /**
  * Controller of the MVC architecture: turns the player's clicks into actions on the {@link GameModel}
@@ -19,32 +19,30 @@ import com.urbanis.storage.SaveFile;
  * selected element there. A right click destroys the top layer of the clicked tile.
  * A click on the HUD never reaches the map behind it.
  * The arrow keys move the map and the mouse wheel zooms in and out.
+ * F5 saves the game and F9 loads the saved game.
  * The controller applies no game rule itself: the model decides whether an action is allowed,
  * and the {@link HudView} asks the model why a construction was refused.
- * F5 save the game and F9 restore a previous game.
  */
 public final class GameController extends InputAdapter {
     private final GameModel model;
     private final IsometricMapView mapView;
     private final HudView hud;
+    private final SaveFile saveFile;
     // In screen pixels per second at zoom 1.
     private final float cameraSpeed = 400f;
     private final float zoomStep = 0.1f;
     private String selectedElementId;
 
-    private final SaveFile saveFile;
-
     /**
      * Creates a controller acting on the given model and reading clicks through the given views.
      * No element is selected at first.
      *
-     * @param model   the game model to act on
-     * @param mapView the map view, which converts a click into a tile and holds the camera
-     * @param hud     the HUD, which holds the build buttons and displays refusals
-     * @param saveFile the File where to save the current game
+     * @param model    the game model to act on
+     * @param mapView  the map view, which converts a click into a tile and holds the camera
+     * @param hud      the HUD, which holds the build buttons and displays refusals
+     * @param saveFile the file in which the game is saved
      * @throws NullPointerException if any argument is {@code null}
      */
-
     public GameController(GameModel model, IsometricMapView mapView, HudView hud, SaveFile saveFile) {
         this.model = Objects.requireNonNull(model, "model must not be null");
         this.mapView = Objects.requireNonNull(mapView, "mapView must not be null");
