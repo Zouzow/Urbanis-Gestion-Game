@@ -40,7 +40,8 @@ if not exist "assets\%MAP:/=\%" (
 )
 
 echo The first launch can take a few minutes: Gradle downloads what the game needs.
-call gradlew.bat lwjgl3:run --args="%MAP%"
+rem The inner quotes keep a map name with spaces in one piece: Gradle splits --args on spaces.
+call gradlew.bat lwjgl3:run --args="'%MAP%'"
 set "EXIT_CODE=%ERRORLEVEL%"
 
 :end

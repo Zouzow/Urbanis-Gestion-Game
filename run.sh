@@ -29,4 +29,5 @@ if [ ! -f "assets/$map" ]; then
 fi
 
 echo "The first launch can take a few minutes: Gradle downloads what the game needs."
-exec sh ./gradlew lwjgl3:run --args="$map"
+# The inner quotes keep a map name with spaces in one piece: Gradle splits --args on spaces.
+exec sh ./gradlew lwjgl3:run --args="'$map'"
