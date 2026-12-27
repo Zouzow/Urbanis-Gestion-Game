@@ -12,6 +12,8 @@ import com.urbanis.view.HudView;
 import com.urbanis.view.IsometricMapView;
 import com.urbanis.view.IsometricProjection;
 import java.util.Objects;
+import com.badlogic.gdx.files.FileHandle;
+import com.urbanis.storage.SaveFile;
 
 /**
  * Entry point of the game shared by all platforms: assembles the model, the views and the
@@ -66,7 +68,10 @@ public class UrbanisGame extends ApplicationAdapter {
         model.addObserver(mapView);
         model.addObserver(hud);
 
-        controller = new GameController(model, mapView, hud);
+        FileHandle mapHandle = Gdx.files.internal(mapPath);
+        FileHandle saveHandle = Gdx.files.local("saves/" + mapHandle.nameWithoutExtension() + ".json");
+        SaveFile saveFile = new SaveFile(saveHandle);
+        controller = new GameController(model, mapView, hud, saveFile);
         Gdx.input.setInputProcessor(controller);
     }
 

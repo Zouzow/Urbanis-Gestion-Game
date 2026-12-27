@@ -54,6 +54,11 @@ public final class HudView implements Observer, Disposable {
     private String statusMessage;
     private float messageTimeLeft;
 
+    private final Color infoBgColor = new Color(0.12f, 0.42f, 0.20f, 0.92f);
+    private final Color infoBorderColor = Color.GREEN;
+    private final Color errorBorderColor = Color.RED;
+    private boolean statusIsError;
+
     /**
      * Creates the HUD view and loads the initial display state from the model.
      *
@@ -187,11 +192,11 @@ public final class HudView implements Observer, Disposable {
         // Check affordability first so an unknown element id always throws, even outside the map.
         boolean affordable = model.canAfford(elementId);
         if (!model.isInside(gridX, gridY)) {
-            showMessage("Cannot build outside the map.");
+            showError("Cannot build outside the map.");
         } else if (!affordable) {
-            showMessage("Not enough gold for " + elementId + ".");
+            showError("Not enough gold for " + elementId + ".");
         } else if (!model.canBuildAt(gridX, gridY, elementId)) {
-            showMessage("Cannot place " + elementId + " on this tile.");
+            showError("Cannot place " + elementId + " on this tile.");
         } else {
             clearMessage();
         }
@@ -202,7 +207,7 @@ public final class HudView implements Observer, Disposable {
      *
      * @return the message, or {@code null} if there is none
      */
-    String getStatusMessage() {
+    public String getStatusMessage() {
         return statusMessage;
     }
 
@@ -211,6 +216,7 @@ public final class HudView implements Observer, Disposable {
      */
     public void clearMessage() {
         this.statusMessage = null;
+        this.statusIsError = false;
         this.messageTimeLeft = 0f;
     }
 
@@ -232,8 +238,9 @@ public final class HudView implements Observer, Disposable {
         }
     }
 
-    private void showMessage(String message) {
+    private void showMessage(String message,boolean isError) {
         this.statusMessage = message;
+        this.statusIsError = isError;
         this.messageTimeLeft = messageDuration;
     }
 
@@ -277,7 +284,7 @@ public final class HudView implements Observer, Disposable {
 
         String rightText = cachedGoalReached
             ? "Goal reached!"
-            : "Left click: build  |  Right click: destroy  |  Arrows: move  |  Wheel: zoom";
+            : "Left click: build  |  Right click: destroy  |  Arrows: move  |  Wheel: zoom |  F5: save  |  F9: load";
         Color rightColor = cachedGoalReached ? Color.GREEN : Color.LIGHT_GRAY;
         float rightWidth = painter.getTextWidth(rightText);
         if (leftWidth + rightWidth + 2f * topBarPadding + padding < viewportWidth) {
@@ -294,11 +301,34 @@ public final class HudView implements Observer, Disposable {
         float boxX = (viewportWidth - boxWidth) / 2f;
         float boxY = viewportHeight - topBarHeight - padding - alertHeight;
 
-        painter.drawRect(batch, boxX, boxY, boxWidth, alertHeight, alertBgColor);
-        painter.drawBorder(batch, boxX, boxY, boxWidth, alertHeight, borderThickness, Color.RED);
+
+        Color bgColor = statusIsError ? alertBgColor : infoBgColor;
+        Color borderColor = statusIsError ? errorBorderColor : infoBorderColor;
+        painter.drawRect(batch, boxX, boxY, boxWidth, alertHeight, bgColor);
+        painter.drawBorder(batch, boxX, boxY, boxWidth, alertHeight, borderThickness, borderColor);
 
         String fitted = painter.fitText(statusMessage, boxWidth - 2f * padding);
         painter.drawCenteredText(batch, fitted, boxX, boxWidth,
             boxY + (alertHeight + painter.getTextHeight(fitted)) / 2f, Color.WHITE);
+    }
+
+    /**
+     * Displays an informational message in a green-bordered box.
+     *
+     * @param message the text to show to the player
+     * @throws NullPointerException if {@code message} is {@code null}
+     */
+    public void showInfo(String message) {
+        showMessage(Objects.requireNonNull(message, "message must not be null"), false);
+    }
+
+    /**
+     * Displays an error message in a red-bordered box.
+     *
+     * @param message the text to show to the player
+     * @throws NullPointerException if {@code message} is {@code null}
+     */
+    public void showError(String message) {
+        showMessage(Objects.requireNonNull(message, "message must not be null"), true);
     }
 }

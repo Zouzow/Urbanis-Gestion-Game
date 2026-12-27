@@ -20,6 +20,12 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Map;
 
+import com.badlogic.gdx.files.FileHandle;
+import com.urbanis.storage.SaveFile;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+
 /**
  * Unit tests for {@link GameController}, with the real model and views but without a window.
  * <p>
@@ -36,6 +42,9 @@ class GameControllerTest {
     private IsometricMapView mapView;
     private HudView hud;
     private GameController controller;
+
+    @TempDir Path tempDir;
+    private SaveFile saveFile;
 
     @BeforeEach
     void setUp() {
@@ -54,7 +63,10 @@ class GameControllerTest {
         Map<String, TextureRegion> textures = Map.of("LAND", new TextureRegion(), "TREE", new TextureRegion());
         mapView = new IsometricMapView(model, textures, new IsometricProjection(64, 32));
         hud = new HudView(model, textures);
-        controller = new GameController(model, mapView, hud);
+
+        saveFile = new SaveFile(new FileHandle(tempDir.resolve("test_save.json").toFile()));
+        controller = new GameController(model, mapView, hud, saveFile);
+
     }
 
     @AfterEach
@@ -136,5 +148,52 @@ class GameControllerTest {
         Assertions.assertTrue(model.construct(cell.x, cell.y, "TREE"));
         click(topBarPoint, Input.Buttons.RIGHT);
         Assertions.assertNotNull(model.getElement(cell.x, cell.y, 2));
+    }
+
+    @Test
+    void f5SavesTheGameAndF9LoadsIt() {
+        GridPoint2 cell = cellBehind(mapPoint);
+        click(buttonPoint, Input.Buttons.LEFT);
+        click(mapPoint, Input.Buttons.LEFT);
+        Assertions.assertEquals(90, model.getBalance());
+
+        Assertions.assertTrue(controller.keyDown(Input.Keys.F5));
+        Assertions.assertEquals("Game saved.", hud.getStatusMessage());
+
+        Assertions.assertTrue(controller.touchDown(mapPoint.x, mapPoint.y, 0, Input.Buttons.RIGHT));
+        Assertions.assertNull(model.getElement(cell.x, cell.y, 2));
+
+        Assertions.assertTrue(controller.keyDown(Input.Keys.F9));
+        Assertions.assertEquals("Game loaded.", hud.getStatusMessage());
+        Assertions.assertEquals("TREE", model.getElement(cell.x, cell.y, 2).getId());
+        Assertions.assertEquals(90, model.getBalance());
+    }
+
+    @Test
+    void aMissingOrDamagedSaveDoesNotChangeTheGame() {
+        GridPoint2 cell = cellBehind(mapPoint);
+        Assertions.assertTrue(model.construct(cell.x, cell.y, "TREE"));
+        int balanceBefore = model.getBalance();
+
+        Assertions.assertTrue(controller.keyDown(Input.Keys.F9));
+        Assertions.assertEquals("No saved game for this map.", hud.getStatusMessage());
+        Assertions.assertEquals(balanceBefore, model.getBalance());
+        Assertions.assertEquals("TREE", model.getElement(cell.x, cell.y, 2).getId());
+
+        FileHandle rawFile = new FileHandle(tempDir.resolve("test_save.json").toFile());
+        rawFile.writeString("{broken", false, "UTF-8");
+
+        Assertions.assertTrue(controller.keyDown(Input.Keys.F9));
+        Assertions.assertTrue(hud.getStatusMessage().startsWith("The saved game cannot be read"));
+        Assertions.assertEquals(balanceBefore, model.getBalance());
+        Assertions.assertEquals("TREE", model.getElement(cell.x, cell.y, 2).getId());
+    }
+
+    @Test
+    void theOtherKeysAreIgnored() {
+        FileHandle rawFile = new FileHandle(tempDir.resolve("test_save.json").toFile());
+
+        Assertions.assertFalse(controller.keyDown(Input.Keys.SPACE));
+        Assertions.assertFalse(rawFile.exists());
     }
 }
