@@ -104,7 +104,7 @@ public final class SaveFile {
             if (!elementsNode.isArray()) {
                 throw new IllegalArgumentException("Field 'elements' must be an array.");
             }
-
+            
             int balance = balanceNode.asInt();
             float timeSinceLastIncome = timeNode.asFloat();
             List<SavedElement> elements = new ArrayList<>();
