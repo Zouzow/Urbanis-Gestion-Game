@@ -151,7 +151,7 @@ Utiliser des interfaces et des classes abstraites.
 
 **4. Memento (patron comportemental)**
 - *Problème résolu* : sauvegarder une partie et la recharger, sans ajouter au modèle des setters publics sur l'or ou la grille.
-- *Mise en œuvre* : `GameModel` crée un `GameSave` avec `save()` et y revient avec `restore(save)`. Dans le cours, c'est le Memento qui a la méthode `restore()` et connaît son objet d'origine. Ici, un `GameSave` relu depuis un fichier ne connaît aucune partie : c'est donc le modèle qui le reçoit. Pas d'historique, car on n'a pas besoin d'annuler.
+- *Mise en œuvre* : `GameModel` crée un `GameSave` avec `save()` et y revient avec `restore(save)`. Dans le cours, c'est le Memento qui a la méthode `restore()` et connaît son objet d'origine. Ici, un `GameSave` relu depuis un fichier ne connaît aucune partie : c'est donc le modèle qui le reçoit. Pas d'historique, car on n'a pas besoin d'annuler. `SaveFile` garde la sauvegarde dans un fichier JSON : c'est le `Caretaker` du cours.
 
 Nous n'ajoutons pas d'autre patron : chacun de ces cinq répond à un problème réel du projet, et un patron de plus compliquerait le code sans rien apporter.
 
@@ -164,7 +164,8 @@ Urbanis-Gestion-Game/
 ├── assets/                       <-- Ressources lues par le jeu (le jeu se lance depuis ce dossier)
 │   ├── maps/                     <-- Cartes Tiled (.tmx), choisies au lancement
 │   ├── tilesets/                 <-- Tilesets (.tsx) : propriétés personnalisées des sols et des éléments
-│   └── tiles/                    <-- Images (.png) des tuiles
+│   ├── tiles/                    <-- Images (.png) des tuiles
+│   └── saves/                    <-- Parties sauvegardées (.json), une par carte. Créé par le jeu, ignoré par git
 │
 ├── docs/                         <-- Diagrammes de classes du rapport (.png) et leur source Mermaid (.mmd)
 │
@@ -196,15 +197,18 @@ Urbanis-Gestion-Game/
 │   │   ├── TiledProperties.java  <-- Lit les propriétés d'une tuile ou de la carte, avec des erreurs qui disent où corriger
 │   │   └── MapLoadResult.java    <-- Résultat du chargement : GameMap + PluggableFactory + GameSettings + textures + taille des tuiles (Disposable)
 │   │
+│   ├── storage/                  <-- Parties sauvegardées (Utilise LibGDX pour le JSON)
+│   │   └── SaveFile.java         <-- Écrit un GameSave en JSON et le relit, refuse un fichier abîmé
+│   │
 │   ├── view/                     <-- Rendu graphique (Implémente Observer)
 │   │   ├── IsometricMapView.java <-- Affiche les 3 couches via le dictionnaire de TextureRegion, déplace et zoome la caméra
-│   │   ├── HudView.java          <-- Affiche l'or, le menu de construction dynamique et les alertes
+│   │   ├── HudView.java          <-- Affiche l'or, le menu de construction dynamique et les messages
 │   │   ├── BuildButton.java      <-- Un bouton du menu de construction (prototype, icône, position, prix abordable ou non)
 │   │   ├── HudPainter.java       <-- Dessine les rectangles, bordures et textes du HUD, partagé par HudView et BuildButton
 │   │   └── IsometricProjection.java <-- Conversion case (x, y) <-> position dans le monde, pour dessiner et pour cliquer
 │   │
 │   ├── controller/               <-- Entrées utilisateur
-│   │   └── GameController.java   <-- Clic souris -> coordonnées grille (x, y) -> appelle GameModel ; flèches et molette -> caméra
+│   │   └── GameController.java   <-- Clic souris -> coordonnées grille (x, y) -> appelle GameModel ; flèches et molette -> caméra ; F5 et F9 -> sauvegarde
 │   │
 │   └── UrbanisGame.java          <-- Point d'entrée : lance le Loader et connecte MVC
 │
@@ -266,8 +270,9 @@ Cette section fixe ce que chaque partie fournit aux autres, pour que chacun puis
 | Grille (`Tile`, `GameMap`) | `model/grid` | Enzo |
 | Modèle de jeu (`GameModel`, `GameSettings`, `GameSave`, `SavedElement`) | `model` | Hugo |
 | Loader et contrat Tiled | `loader` | Enzo (`GUIDE_TILED.md` : Hugo) |
-| Vue (carte et HUD) | `view` | Rémi |
-| Contrôleur | `controller` | Hugo |
+| Sauvegarde en JSON (`SaveFile`) | `storage` | Marko |
+| Vue (carte et HUD) | `view` | Rémi (caméra et messages de sauvegarde : Marko) |
+| Contrôleur | `controller` | Hugo (flèches, molette, F5 et F9 : Marko) |
 | Assemblage (`UrbanisGame`) et lanceur | `com.urbanis`, `lwjgl3` | Hugo |
 
 ## Sens des dépendances
@@ -276,13 +281,15 @@ Cette section fixe ce que chaque partie fournit aux autres, pour que chacun puis
 UrbanisGame ──> loader ──> model
      │                       ▲
      ├────> view ────────────┤   (lecture seule)
+     ├────> storage ─────────┤   (GameSave et SavedElement seulement)
      └────> controller ──────┘   (actions)
 ```
 
 * `model` ne dépend d'aucun autre package et n'importe **rien** de LibGDX.
-* `loader`, `view` et `controller` dépendent de `model`, jamais l'inverse.
+* `loader`, `view`, `storage` et `controller` dépendent de `model`, jamais l'inverse.
 * `view` ne fait que **lire** le modèle. Seul `controller` appelle les méthodes qui le modifient.
-* `controller` utilise aussi `view` : la vue de la carte (case sous un clic, caméra) et le HUD (menu, messages de refus), comme dans le MVC du cours, où le contrôleur connaît sa vue. La vue, elle, ne connaît pas le contrôleur.
+* `controller` utilise aussi `view` : la vue de la carte (case sous un clic, caméra) et le HUD (menu, messages), comme dans le MVC du cours, où le contrôleur connaît sa vue. La vue, elle, ne connaît pas le contrôleur.
+* `controller` utilise `storage` pour sauvegarder et recharger. Le modèle et la vue ne connaissent pas `storage`.
 
 ## Contrat 1 : loader → reste du jeu (Enzo)
 
@@ -441,12 +448,12 @@ La vue affiche le modèle et rien d'autre. Elle utilise LibGDX, mais ne contient
 | Classe | Rôle |
 | :-- | :-- |
 | `IsometricMapView` | Dessine la carte : le sol et les couches 1 et 2 de chaque case. Possède la caméra du monde. |
-| `HudView` | Dessine l'interface fixe : nom de la carte, or, objectif, menu de construction, message de refus. Possède la caméra de l'écran. |
+| `HudView` | Dessine l'interface fixe : nom de la carte, or, objectif, menu de construction, messages (refus, sauvegarde). Possède la caméra de l'écran. |
 | `IsometricProjection` | Convertit une case `(x, y)` en position dans le monde, et l'inverse. Utilisée par `IsometricMapView` pour dessiner **et** pour retrouver la case sous un clic. |
 | `BuildButton` | Un bouton du menu de construction : son prototype, son icône, sa position et s'il est abordable. Il sait se dessiner et dire si un clic le touche. |
 | `HudPainter` | Dessine les rectangles, les bordures et les textes du HUD. Partagé par `HudView` et `BuildButton`, pour écrire ce code une seule fois. Possède la police et la texture d'un pixel. |
 
-Toutes les classes sont `final`. `BuildButton` et `HudPainter` ne sont visibles que dans le package `view` : ce sont des outils internes du HUD. Les classes sont écrites par Rémi, sauf `HudPainter` (Hugo) ; le déplacement et le zoom de la caméra sont de Marko.
+Toutes les classes sont `final`. `BuildButton` et `HudPainter` ne sont visibles que dans le package `view` : ce sont des outils internes du HUD. Les classes sont écrites par Rémi, sauf `HudPainter` (Hugo) ; le déplacement et le zoom de la caméra, ainsi que `showInfo` et `showError`, sont de Marko.
 
 ### Principe commun aux deux vues : Observer
 
@@ -503,6 +510,9 @@ public boolean covers(int screenX, int screenY)
 public String getPrototypeIdAt(int screenX, int screenY)
 public void setSelectedElementId(String elementId)
 public void showRefusalFor(int gridX, int gridY, String elementId)
+public void showInfo(String message)
+public void showError(String message)
+public String getStatusMessage()
 public void clearMessage()
 public void dispose()
 ```
@@ -511,12 +521,14 @@ public void dispose()
 | :-- | :-- |
 | `HudView(model, textures)` | Crée un `BuildButton` par prototype, avec son icône. Une icône manquante lève une `IllegalStateException`. |
 | `update()` | Relit le solde, l'objectif, la victoire et le nom de la carte et, pour chaque bouton, `canAfford(id)` (bouton grisé si trop cher). |
-| `render(batch)` | Dessine la barre du haut (carte, or, objectif ou « Goal reached! », rappel des commandes), le message de refus et les boutons : icône, identifiant, prix, revenu s'il y en a un. Le bouton de l'élément choisi est encadré. |
+| `render(batch)` | Dessine la barre du haut (carte, or, objectif ou « Goal reached! », rappel des commandes), le message en cours et les boutons : icône, identifiant, prix, revenu s'il y en a un. Le bouton de l'élément choisi est encadré. |
 | `covers(screenX, screenY)` | Renvoie `true` si le point est sur la barre du haut ou sur un bouton. Le contrôleur n'envoie alors pas le clic à la carte cachée derrière. |
 | `getPrototypeIdAt(screenX, screenY)` | Renvoie l'`id` du bouton sous le clic, ou `null`. Prend directement les **coordonnées d'écran de LibGDX** (origine en haut à gauche) : le contrôleur n'a rien à convertir. |
 | `setSelectedElementId(id)` | Mémorise l'élément à encadrer (`null` : aucun). C'est le contrôleur qui garde l'élément choisi : le HUD ne fait que l'afficher. |
-| `showRefusalFor(x, y, id)` | Affiche la raison d'un refus de construction, en **posant les questions au modèle** : `canAfford(id)` est appelée en premier (un `id` inconnu lève donc toujours une exception), puis le message dépend de `isInside(x, y)`, `canAfford(id)` et `canBuildAt(x, y, id)`. Le message disparaît au bout de 3 secondes. |
-| `clearMessage()` | Efface le message de refus. Le contrôleur l'appelle après une construction réussie. |
+| `showRefusalFor(x, y, id)` | Affiche la raison d'un refus de construction, en **posant les questions au modèle** : `canAfford(id)` est appelée en premier (un `id` inconnu lève donc toujours une exception), puis le message dépend de `isInside(x, y)`, `canAfford(id)` et `canBuildAt(x, y, id)`. Passe par `showError`. |
+| `showInfo(message)`, `showError(message)` | Affichent un message dans un cadre vert (réussite) ou rouge (erreur), pendant 3 secondes. Un message `null` lève une `NullPointerException`. |
+| `getStatusMessage()` | Renvoie le message affiché, ou `null`. Sert aux tests. |
+| `clearMessage()` | Efface le message affiché. Le contrôleur l'appelle après une construction réussie. |
 | `dispose()` | Libère la police et la texture d'un pixel, que le HUD a créées à travers son `HudPainter`. `HudView` implémente `Disposable`. |
 
 Le menu suit `getPrototypes()` : un bâtiment ajouté dans Tiled y apparaît sans toucher au Java.
@@ -540,8 +552,8 @@ public int getTileHeight()
 
 ## Contrat 4 : contrôleur (Hugo)
 
-* `GameController` (`controller`) hérite d'`InputAdapter` (LibGDX) et redéfinit `touchDown(screenX, screenY, pointer, button)` et `scrolled(amountX, amountY)`, au lieu d'implémenter toutes les méthodes d'`InputProcessor`.
-* Il connaît le modèle, le HUD et la vue de la carte (pour la case sous un clic et pour la caméra). Il retient l'élément choisi (son `id`, `null` au départ).
+* `GameController` (`controller`) hérite d'`InputAdapter` (LibGDX) et redéfinit `touchDown(screenX, screenY, pointer, button)`, `scrolled(amountX, amountY)` et `keyDown(keycode)`, au lieu d'implémenter toutes les méthodes d'`InputProcessor`.
+* Il connaît le modèle, le HUD, la vue de la carte (pour la case sous un clic et pour la caméra) et le `SaveFile`. Il retient l'élément choisi (son `id`, `null` au départ).
 * **Clic gauche** :
   1. si `hud.getPrototypeIdAt(screenX, screenY)` renvoie un `id`, cet élément devient l'élément choisi, puis `hud.setSelectedElementId(id)`. Un clic sur le bouton de l'élément déjà choisi le désélectionne (`null`) ;
   2. sinon, si un élément est choisi et que `hud.covers(screenX, screenY)` est faux : conversion du clic en case avec `mapView.screenToGrid(screenX, screenY)`, puis `model.construct(x, y, id)`. En cas de succès, `hud.clearMessage()` ; en cas de refus, `hud.showRefusalFor(x, y, id)` ;
@@ -549,6 +561,8 @@ public int getTileHeight()
 * **Clic droit** : ignoré si `hud.covers(screenX, screenY)` est vrai. Sinon, conversion du clic en case de la même façon, puis `model.destroyTopLayer(x, y)`. Un refus (rien à détruire) n'affiche rien.
 * **Flèches** : `update(deltaSeconds)`, appelée à chaque image par `UrbanisGame`, regarde quelles flèches sont enfoncées et appelle `mapView.moveCamera(dx, dy)`. La distance est proportionnelle au temps écoulé : la carte défile tant que la touche est enfoncée, à la même vitesse quelle que soit la fréquence d'affichage.
 * **Molette** : `scrolled` appelle `mapView.zoomCamera(...)`. Vers le bas, on dézoome ; vers le haut, on zoome.
+* **F5** : `saveFile.write(model.save())`, puis `hud.showInfo("Game saved.")`. Si l'écriture échoue, `hud.showError(...)` affiche le message de l'exception.
+* **F9** : si `saveFile.exists()` est faux, `hud.showError("No saved game for this map.")`. Sinon, `model.restore(saveFile.read())`, puis `hud.showInfo("Game loaded.")`. Si la sauvegarde est refusée, `hud.showError(...)` affiche le message de l'exception, et la partie continue sans changement. Les vues ne sont pas appelées : `restore` les notifie.
 * Il n'applique **aucune** règle du jeu : il transmet les actions au modèle, et c'est le HUD qui demande au modèle la raison d'un refus. La caméra ne concerne que la vue : le modèle n'en sait rien.
 
 ## Contrat 5 : assemblage dans `UrbanisGame`
@@ -560,10 +574,30 @@ public int getTileHeight()
    * crée `new GameModel(result.getGameMap(), result.getFactory(), result.getSettings())` ;
    * crée le `SpriteBatch` et `new IsometricProjection(result.getTileWidth(), result.getTileHeight())` ;
    * crée `new IsometricMapView(model, result.getTextures(), projection)` et `new HudView(model, result.getTextures())`, puis **les inscrit** avec `model.addObserver(mapView)` et `model.addObserver(hud)` ;
-   * crée le `GameController` et le donne à LibGDX avec `Gdx.input.setInputProcessor(controller)`.
+   * crée le `SaveFile` de la carte : `saves/first_map.json` pour `maps/first_map.tmx`, avec `Gdx.files.local(...)` car `Gdx.files.internal(...)` est en lecture seule ;
+   * crée le `GameController` (modèle, vues et `SaveFile`) et le donne à LibGDX avec `Gdx.input.setInputProcessor(controller)`.
 2. `render()` : appelle `model.advanceTime(delta)` et `controller.update(delta)` avec `delta = Gdx.graphics.getDeltaTime()`, efface l'écran, puis `mapView.render(batch)` et `hud.render(batch)`, dans cet ordre (le HUD par-dessus la carte).
 3. `resize(width, height)` : appelle `mapView.resize(...)` et `hud.resize(...)`.
 4. `dispose()` : appelle `hud.dispose()`, `batch.dispose()`, puis `result.dispose()` (carte Tiled et textures).
+
+## Contrat 6 : sauvegarde dans un fichier (Marko)
+
+```java
+public SaveFile(FileHandle file)
+public boolean exists()
+public void write(GameSave save)
+public GameSave read()
+```
+
+| Méthode | Comportement |
+| :-- | :-- |
+| `exists()` | Dit si une sauvegarde existe. Son absence est un cas normal, pas une exception. |
+| `write(save)` | Écrit la partie en JSON (UTF-8), à la place de la précédente. Si c'est impossible : `IllegalStateException`, avec le chemin du fichier. |
+| `read()` | Relit la partie. Si le fichier est abîmé, quelle qu'en soit la raison : `IllegalArgumentException`, avec un message qui commence par `The saved game cannot be read`. |
+
+* Champs du fichier : `balance`, `timeSinceLastIncome` et `elements`, une liste de `{ x, y, id }` dans l'ordre de `GameSave.getElements()`.
+* `SaveFile` ne connaît aucune règle du jeu : c'est `GameModel.restore` qui vérifie que la sauvegarde va avec la carte.
+* Elle reçoit son fichier au lieu de le choisir : les tests lui donnent un dossier temporaire.
 
 # Décisions prises
 
@@ -577,4 +611,5 @@ public int getTileHeight()
 * Le loader crée et remplit la `PluggableFactory` puis la renvoie dans `MapLoadResult`, avec la `GameMap`, les `GameSettings` et les textures. La vue lit l'état uniquement par `GameModel` (voir « Contrats entre les parties »).
 * **La carte à jouer est choisie au lancement** (`./gradlew lwjgl3:run --args="maps/ma_carte.tmx"`, chemin relatif au dossier `assets`), sans recompiler. Sans argument, le jeu lance `maps/first_map.tmx`.
 * **Le calque de sol d'une carte s'appelle `ground`** dans Tiled. Les calques facultatifs des couches 1 et 2 s'appellent `infrastructure` et `construction`.
+* **Les parties sont sauvegardées en JSON**, car le sujet demande de manipuler des fichiers JSON. Les cartes restent en `.tmx`, le format de Tiled. Une seule sauvegarde par carte, sans menu ni historique.
 * Chaque modification du projet est notée dans la section « Suivi des modifications » de `Compte_Rendu.md`.

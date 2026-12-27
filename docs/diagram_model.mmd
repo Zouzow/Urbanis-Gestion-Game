@@ -22,6 +22,18 @@ classDiagram
         +canAfford(id) boolean
         +canBuildAt(x, y, id) boolean
         +isGoalReached() boolean
+        +save() GameSave
+        +restore(save)
+    }
+    class GameSave {
+        -int balance
+        -float timeSinceLastIncome
+        -List~SavedElement~ elements
+    }
+    class SavedElement {
+        -int x
+        -int y
+        -String id
     }
     class GameSettings {
         -String mapName
@@ -73,6 +85,8 @@ classDiagram
     GameModel o-- GameSettings
     GameModel o-- GameMap
     GameModel o-- PluggableFactory
+    GameModel ..> GameSave : saves and restores
+    GameSave o-- SavedElement
     GameMap *-- Tile
     Tile o-- PlaceableElement
     PluggableFactory o-- PlaceableElement : prototypes

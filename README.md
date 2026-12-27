@@ -56,12 +56,15 @@ Le projet utilise le wrapper Gradle (`./gradlew` sous Linux et macOS, `gradlew.b
 | Détruire | Clic droit sur une tuile |
 | Déplacer la carte | Flèches du clavier (maintenues enfoncées) |
 | Zoomer, dézoomer | Molette de la souris (vers le haut, vers le bas) |
+| Sauvegarder la partie | F5 |
+| Recharger la partie sauvegardée | F9 |
 
 - Chaque tuile a un sol fixe (couche 0) et deux couches constructibles : une infrastructure (couche 1, par exemple du béton ou un pont) et une construction (couche 2, par exemple une maison ou un champ).
 - Un élément ne se pose que sur le sol et l'infrastructure qu'il demande. On ne construit rien sur une tuile dont la couche 2 est occupée.
 - Construire coûte de l'or. Si la construction est refusée (hors de la carte, pas assez d'or, tuile incompatible), rien n'est payé et le menu affiche la raison.
 - Détruire est gratuit et ne rembourse rien. On détruit toujours de haut en bas : la couche 2, puis la couche 1. Le sol est indestructible.
 - À intervalle régulier, chaque bâtiment producteur rapporte son revenu. Si la carte fixe un objectif d'or, le jeu indique quand il est atteint, puis la partie continue.
+- Il y a une sauvegarde par carte, dans `assets/saves` (fichier JSON). F5 remplace la précédente. Le jeu démarre toujours une nouvelle partie : appuyer sur F9 pour reprendre l'ancienne.
 
 ## Créer sa propre carte
 
@@ -79,8 +82,9 @@ Le code est dans `core/src/main/java/com/urbanis` et suit le modèle MVC :
 | :-- | :-- |
 | `model` | Règles du jeu en Java pur, sans LibGDX : or, temps, grille, éléments constructibles |
 | `loader` | Lecture de la carte Tiled et création des objets du modèle |
+| `storage` | Écriture et lecture d'une partie sauvegardée, en JSON |
 | `view` | Affichage isométrique de la carte et du menu (HUD) |
-| `controller` | Transformation des clics en actions sur le modèle |
+| `controller` | Transformation des clics et des touches en actions sur le modèle |
 | `UrbanisGame` | Assemblage de toutes les parties et boucle de jeu |
 
 Patrons de conception utilisés :
@@ -88,6 +92,7 @@ Patrons de conception utilisés :
 - **MVC** : les règles, l'affichage et les entrées sont séparés.
 - **Observer** : le modèle prévient les vues quand l'or ou la carte change, sans les connaître.
 - **Prototype** et **Pluggable Factory** : chaque élément décrit dans Tiled devient un prototype, et chaque construction en est un clone.
+- **Memento** : le modèle crée une sauvegarde de son état et sait y revenir, sans setter public.
 
 ## Équipe
 

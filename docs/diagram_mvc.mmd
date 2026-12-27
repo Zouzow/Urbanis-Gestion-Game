@@ -27,6 +27,7 @@ classDiagram
     class GameController {
         +touchDown(...) boolean
         +scrolled(amountX, amountY) boolean
+        +keyDown(keycode) boolean
         +update(deltaSeconds)
     }
     class IsometricMapView {
@@ -41,6 +42,14 @@ classDiagram
         +covers(screenX, screenY) boolean
         +getPrototypeIdAt(screenX, screenY) String
         +showRefusalFor(x, y, id)
+        +showInfo(message)
+        +showError(message)
+    }
+    class SaveFile {
+        -FileHandle file
+        +exists() boolean
+        +write(save)
+        +read() GameSave
     }
     class IsometricProjection {
         +gridToWorld(x, y) Vector2
@@ -50,6 +59,7 @@ classDiagram
     class BuildButton
     class HudPainter
     class GameModel
+    class GameSave
     class Observer {
         <<interface>>
         +update()
@@ -63,6 +73,8 @@ classDiagram
     GameController --> IsometricMapView
     GameController --> HudView
     GameController --> GameModel : acts on
+    GameController --> SaveFile
+    SaveFile ..> GameSave : writes and reads
     IsometricMapView --> GameModel : reads
     HudView --> GameModel : reads
     IsometricMapView --> IsometricProjection

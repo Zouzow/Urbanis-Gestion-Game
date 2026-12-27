@@ -117,7 +117,16 @@ En jeu :
 
 - un **clic gauche** sur un bouton du menu choisit un élément, puis un clic gauche sur une case le construit ;
 - un **clic droit** détruit la couche la plus haute de la case ;
-- les **flèches** déplacent la carte et la **molette** zoome.
+- les **flèches** déplacent la carte et la **molette** zoome ;
+- **F5** sauvegarde la partie et **F9** la recharge.
+
+**Si la carte change après une sauvegarde.** Une sauvegarde ne contient que l'or, le temps écoulé et les éléments posés. Le reste est relu dans Tiled :
+
+- un prix ou un revenu modifié s'applique aussi à une ancienne sauvegarde ;
+- un `id` renommé ou un sol repeint sous un bâtiment peut la rendre incompatible. F9 affiche alors un message et la partie en cours continue. Il suffit de refaire une sauvegarde avec F5 ;
+- les éléments ajoutés dans les calques de départ (section 4) n'apparaissent que dans une nouvelle partie.
+
+Le fichier porte le nom de la carte : `assets/saves/ma_carte.json` pour `ma_carte.tmx`. On peut le supprimer sans risque.
 
 ## 6. Ajouter un nouvel élément
 
