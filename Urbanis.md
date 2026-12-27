@@ -327,7 +327,7 @@ Une classe `final` qui implémente `Disposable` (LibGDX). Elle garde la `TiledMa
   * une propriété obligatoire manquante (`price`, `requiredGround`, `requiredInfra`…) est une erreur, pas une valeur par défaut ;
   * une tuile de tileset qui a un `id` sans `layer`, ou un `layer` sans `id`, est une erreur ;
   * une case vide dans le calque de sol est une erreur. Aucun sol n'est écrit en dur dans le Java : les sols viennent tous de Tiled ;
-  * une propriété du mauvais type (un `price` écrit en texte, par exemple) : erreur ;
+  * une valeur qui n'est pas du bon type (`cent` ou `50.5` pour un `price`, par exemple) : erreur ;
   * deux tuiles avec le même `id`, sols et éléments confondus : erreur (les textures sont rangées par `id`) ;
   * une tuile du tileset sans image : erreur ;
   * une infrastructure (couche 1) avec un `income` non nul ou un `requiredInfra` autre que `EMPTY` : erreur, car le jeu l'ignorerait. Les valeurs attendues sont lues dans l'objet `Infrastructure`, pas réécrites dans le loader ;

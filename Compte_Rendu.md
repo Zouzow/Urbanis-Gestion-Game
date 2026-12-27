@@ -1,7 +1,7 @@
 # Compte Rendu Urbanis
 ## Sommaire
 1. [Informations sur nous](#Informations)
-2. à définir
+2. [Idée pour tiled](#idée-pour-tiled)
 3. [Suivi des modifications](#suivi-des-modifications)
 
 # Informations
@@ -19,7 +19,7 @@ On a commencé à regarder quelles propriétés seraient intéressantes à ajout
 | `startingBalance` | `int` | la balance de départ |
 | `incomeInterval` | `float` | le delta de temps entre la génération de la monnaie par les bâtiments |
 | `goalBalance` | `int` | l'objectif de partie, si 0, alors aucun objectif fixé, la partie est infinie |
-| `mapName` | `String` | le nom de la map (pour sauvegarder et charger par exemple) (doit être unique) |
+| `mapName` | `String` | le nom de la carte, affiché en haut de l'écran (la sauvegarde, elle, porte le nom du fichier de la carte) |
 
 # Suivi des modifications
 
@@ -69,3 +69,4 @@ On a commencé à regarder quelles propriétés seraient intéressantes à ajout
 | 27/12/2026 | Documents mis à jour pour la sauvegarde en JSON et les tests de la caméra : rapport, README, `GUIDE_TILED.md`, `Urbanis.md` et les deux diagrammes de classes |
 | 27/12/2026 | Scripts de lancement : `run.sh` et `run.bat` acceptent une carte dont le nom contient des espaces |
 | 27/12/2026 | Documentation précisée : type des propriétés dans `GUIDE_TILED.md`, clics sur le HUD dans le rapport et la Javadoc de `GameController` |
+| 27/12/2026 | Détails périmés corrigés : Javadoc d'`IsometricProjection`, règle du loader dans `Urbanis.md`, sommaire et `mapName` dans ce fichier |

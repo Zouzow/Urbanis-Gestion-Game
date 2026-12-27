@@ -9,8 +9,8 @@ import java.util.Objects;
  * Converts between isometric grid coordinates {@code (gridX, gridY)} and
  * LibGDX world coordinates {@code (worldX, worldY)} (Y-axis pointing up).
  * <p>
- * Shared by {@code view} and {@code controller} so rendering and mouse picking
- * always use the exact same projection math. Pure calculation class: testable
+ * Used by {@link IsometricMapView} both to draw the map and to find the tile under a click,
+ * so that they always use the exact same projection math. Pure calculation class: testable
  * with JUnit without starting LibGDX.
  * <p>
  * Convention: tile {@code (0, 0)} is at the top, centered on {@code (0, 0)};
