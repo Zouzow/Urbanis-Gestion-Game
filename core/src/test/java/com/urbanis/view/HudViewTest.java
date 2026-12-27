@@ -105,4 +105,13 @@ class HudViewTest {
     void anUnknownElementIsRejectedEvenOutsideTheMap() {
         Assertions.assertThrows(IllegalArgumentException.class, () -> hud.showRefusalFor(5, 5, "UNKNOWN"));
     }
+
+    @Test
+    void aMessageCanBeAnInformationOrAnError() {
+        hud.showInfo("Game saved.");
+        Assertions.assertEquals("Game saved.", hud.getStatusMessage());
+
+        hud.showError("Cannot build outside the map.");
+        Assertions.assertEquals("Cannot build outside the map.", hud.getStatusMessage());
+    }
 }

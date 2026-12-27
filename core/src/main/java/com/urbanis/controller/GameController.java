@@ -5,6 +5,8 @@ import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.math.GridPoint2;
 import com.urbanis.model.GameModel;
+import com.urbanis.model.GameSave;
+import com.urbanis.storage.SaveFile;
 import com.urbanis.view.HudView;
 import com.urbanis.view.IsometricMapView;
 import java.util.Objects;
@@ -17,6 +19,7 @@ import java.util.Objects;
  * selected element there. A right click destroys the top layer of the clicked tile.
  * A click on the HUD never reaches the map behind it.
  * The arrow keys move the map and the mouse wheel zooms in and out.
+ * F5 saves the game and F9 loads the saved game.
  * The controller applies no game rule itself: the model decides whether an action is allowed,
  * and the {@link HudView} asks the model why a construction was refused.
  */
@@ -24,6 +27,7 @@ public final class GameController extends InputAdapter {
     private final GameModel model;
     private final IsometricMapView mapView;
     private final HudView hud;
+    private final SaveFile saveFile;
     // In screen pixels per second at zoom 1.
     private final float cameraSpeed = 400f;
     private final float zoomStep = 0.1f;
@@ -33,15 +37,17 @@ public final class GameController extends InputAdapter {
      * Creates a controller acting on the given model and reading clicks through the given views.
      * No element is selected at first.
      *
-     * @param model   the game model to act on
-     * @param mapView the map view, which converts a click into a tile and holds the camera
-     * @param hud     the HUD, which holds the build buttons and displays refusals
+     * @param model    the game model to act on
+     * @param mapView  the map view, which converts a click into a tile and holds the camera
+     * @param hud      the HUD, which holds the build buttons and displays refusals
+     * @param saveFile the file in which the game is saved
      * @throws NullPointerException if any argument is {@code null}
      */
-    public GameController(GameModel model, IsometricMapView mapView, HudView hud) {
+    public GameController(GameModel model, IsometricMapView mapView, HudView hud, SaveFile saveFile) {
         this.model = Objects.requireNonNull(model, "model must not be null");
         this.mapView = Objects.requireNonNull(mapView, "mapView must not be null");
         this.hud = Objects.requireNonNull(hud, "hud must not be null");
+        this.saveFile = Objects.requireNonNull(saveFile, "saveFile must not be null");
     }
 
     /**
@@ -144,5 +150,47 @@ public final class GameController extends InputAdapter {
         }
         mapView.zoomCamera(amountY * zoomStep);
         return true;
+    }
+
+    /**
+     * Handles function keys: {@code F5} saves the game and {@code F9} loads the saved game.
+     *
+     * @param keycode the LibGDX key code that was pressed
+     * @return {@code true} if {@code F5} or {@code F9} was pressed, {@code false} otherwise
+     */
+    @Override
+    public boolean keyDown(int keycode) {
+        if (keycode == Input.Keys.F5) {
+            saveGame();
+            return true;
+        }
+        if (keycode == Input.Keys.F9) {
+            loadGame();
+            return true;
+        }
+        return false;
+    }
+
+    private void saveGame() {
+        try {
+            saveFile.write(model.save());
+            hud.showInfo("Game saved.");
+        } catch (IllegalStateException error) {
+            hud.showError(error.getMessage());
+        }
+    }
+
+    private void loadGame() {
+        if (!saveFile.exists()) {
+            hud.showError("No saved game for this map.");
+            return;
+        }
+        try {
+            GameSave save = saveFile.read();
+            model.restore(save);
+            hud.showInfo("Game loaded.");
+        } catch (IllegalArgumentException error) {
+            hud.showError(error.getMessage());
+        }
     }
 }

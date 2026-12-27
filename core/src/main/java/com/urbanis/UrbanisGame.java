@@ -2,12 +2,14 @@ package com.urbanis;
 
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.urbanis.controller.GameController;
 import com.urbanis.loader.MapLoadResult;
 import com.urbanis.loader.TiledMapLoader;
 import com.urbanis.model.GameModel;
+import com.urbanis.storage.SaveFile;
 import com.urbanis.view.HudView;
 import com.urbanis.view.IsometricMapView;
 import com.urbanis.view.IsometricProjection;
@@ -66,7 +68,10 @@ public class UrbanisGame extends ApplicationAdapter {
         model.addObserver(mapView);
         model.addObserver(hud);
 
-        controller = new GameController(model, mapView, hud);
+        FileHandle mapHandle = Gdx.files.internal(mapPath);
+        FileHandle saveHandle = Gdx.files.local("saves/" + mapHandle.nameWithoutExtension() + ".json");
+        SaveFile saveFile = new SaveFile(saveHandle);
+        controller = new GameController(model, mapView, hud, saveFile);
         Gdx.input.setInputProcessor(controller);
     }
 

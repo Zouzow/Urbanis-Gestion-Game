@@ -17,7 +17,7 @@ import java.util.Objects;
 
 /**
  * Renders the game HUD (map name, gold balance, goal status, dynamic build menu,
- * and refusal alerts) using only built-in LibGDX resources.
+ * and status messages) using only built-in LibGDX resources.
  * <p>
  * Implements the pull-based {@link Observer} pattern: {@link #update()} refreshes
  * the cached display state from {@link GameModel} in read-only mode.
@@ -42,6 +42,9 @@ public final class HudView implements Observer, Disposable {
     private final Color panelColor = new Color(0.10f, 0.12f, 0.16f, 0.90f);
     private final Color disabledBgColor = new Color(0.18f, 0.13f, 0.14f, 0.85f);
     private final Color alertBgColor = new Color(0.55f, 0.14f, 0.14f, 0.92f);
+    private final Color infoBgColor = new Color(0.12f, 0.42f, 0.20f, 0.92f);
+    private final Color errorBorderColor = Color.RED;
+    private final Color infoBorderColor = Color.GREEN;
 
     private int viewportWidth;
     private int viewportHeight;
@@ -52,6 +55,7 @@ public final class HudView implements Observer, Disposable {
 
     private String selectedElementId;
     private String statusMessage;
+    private boolean statusIsError;
     private float messageTimeLeft;
 
     /**
@@ -88,7 +92,7 @@ public final class HudView implements Observer, Disposable {
     }
 
     /**
-     * Draws the top bar, any active refusal alert, and the dynamic build menu.
+     * Draws the top bar, any active message, and the dynamic build menu.
      *
      * @param batch the shared {@link SpriteBatch} owned by {@code UrbanisGame}
      * @throws NullPointerException if {@code batch} is {@code null}
@@ -187,30 +191,51 @@ public final class HudView implements Observer, Disposable {
         // Check affordability first so an unknown element id always throws, even outside the map.
         boolean affordable = model.canAfford(elementId);
         if (!model.isInside(gridX, gridY)) {
-            showMessage("Cannot build outside the map.");
+            showError("Cannot build outside the map.");
         } else if (!affordable) {
-            showMessage("Not enough gold for " + elementId + ".");
+            showError("Not enough gold for " + elementId + ".");
         } else if (!model.canBuildAt(gridX, gridY, elementId)) {
-            showMessage("Cannot place " + elementId + " on this tile.");
+            showError("Cannot place " + elementId + " on this tile.");
         } else {
             clearMessage();
         }
     }
 
     /**
-     * Returns the refusal alert being displayed. Only visible in the package, for the tests.
+     * Displays an informational message in a green-bordered box.
+     *
+     * @param message the text to show to the player
+     * @throws NullPointerException if {@code message} is {@code null}
+     */
+    public void showInfo(String message) {
+        showMessage(Objects.requireNonNull(message, "message must not be null"), false);
+    }
+
+    /**
+     * Displays an error message in a red-bordered box.
+     *
+     * @param message the text to show to the player
+     * @throws NullPointerException if {@code message} is {@code null}
+     */
+    public void showError(String message) {
+        showMessage(Objects.requireNonNull(message, "message must not be null"), true);
+    }
+
+    /**
+     * Returns the message being displayed.
      *
      * @return the message, or {@code null} if there is none
      */
-    String getStatusMessage() {
+    public String getStatusMessage() {
         return statusMessage;
     }
 
     /**
-     * Hides the current refusal alert immediately.
+     * Hides the current message immediately.
      */
     public void clearMessage() {
         this.statusMessage = null;
+        this.statusIsError = false;
         this.messageTimeLeft = 0f;
     }
 
@@ -232,8 +257,9 @@ public final class HudView implements Observer, Disposable {
         }
     }
 
-    private void showMessage(String message) {
+    private void showMessage(String message, boolean isError) {
         this.statusMessage = message;
+        this.statusIsError = isError;
         this.messageTimeLeft = messageDuration;
     }
 
@@ -277,7 +303,7 @@ public final class HudView implements Observer, Disposable {
 
         String rightText = cachedGoalReached
             ? "Goal reached!"
-            : "Left click: build  |  Right click: destroy  |  Arrows: move  |  Wheel: zoom";
+            : "Left click: build  |  Right click: destroy  |  Arrows: move  |  Wheel: zoom  |  F5: save  |  F9: load";
         Color rightColor = cachedGoalReached ? Color.GREEN : Color.LIGHT_GRAY;
         float rightWidth = painter.getTextWidth(rightText);
         if (leftWidth + rightWidth + 2f * topBarPadding + padding < viewportWidth) {
@@ -294,8 +320,10 @@ public final class HudView implements Observer, Disposable {
         float boxX = (viewportWidth - boxWidth) / 2f;
         float boxY = viewportHeight - topBarHeight - padding - alertHeight;
 
-        painter.drawRect(batch, boxX, boxY, boxWidth, alertHeight, alertBgColor);
-        painter.drawBorder(batch, boxX, boxY, boxWidth, alertHeight, borderThickness, Color.RED);
+        Color bgColor = statusIsError ? alertBgColor : infoBgColor;
+        Color borderColor = statusIsError ? errorBorderColor : infoBorderColor;
+        painter.drawRect(batch, boxX, boxY, boxWidth, alertHeight, bgColor);
+        painter.drawBorder(batch, boxX, boxY, boxWidth, alertHeight, borderThickness, borderColor);
 
         String fitted = painter.fitText(statusMessage, boxWidth - 2f * padding);
         painter.drawCenteredText(batch, fitted, boxX, boxWidth,
