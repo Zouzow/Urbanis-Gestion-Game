@@ -214,7 +214,7 @@ Le moteur suit le patron **MVC** du cours. Le code est dans `core/src/main/java/
 **Sens des dépendances.** Le modèle ne connaît ni la vue, ni le contrôleur, ni LibGDX. Les vues lisent le modèle sans jamais le modifier. Le contrôleur agit sur le modèle. `storage` ne connaît que `GameSave` et `SavedElement`, et le modèle ne sait pas que le JSON existe. `UrbanisGame` est la seule classe qui connaît toutes les parties.
 
 **Déroulement d'un clic.**
-1. Le contrôleur interroge d'abord le HUD, dessiné par-dessus la carte. Un clic sur un bouton choisit un élément, et un clic sur le HUD n'atteint jamais la carte.
+1. Le contrôleur interroge d'abord le HUD, dessiné par-dessus la carte. Un clic sur un bouton choisit un élément, et un clic sur un bouton ou sur la barre du haut n'atteint jamais la carte.
 2. Sinon, il demande à `IsometricMapView` la case affichée à cet endroit (`screenToGrid`). La vue la calcule avec la caméra et l'`IsometricProjection` qui lui servent à dessiner la carte : la case cliquée est donc toujours celle que l'on voit.
 3. Il appelle `model.construct(x, y, id)`.
 4. Le modèle applique les règles, débite l'or, puis appelle `notifyObservers()`.

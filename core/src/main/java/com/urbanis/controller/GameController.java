@@ -17,7 +17,7 @@ import java.util.Objects;
  * <p>
  * A left click on a build button selects that element; a left click on the map builds the
  * selected element there. A right click destroys the top layer of the clicked tile.
- * A click on the HUD never reaches the map behind it.
+ * A click on a build button or on the top bar never reaches the map behind it.
  * The arrow keys move the map and the mouse wheel zooms in and out.
  * F5 saves the game and F9 loads the saved game.
  * The controller applies no game rule itself: the model decides whether an action is allowed,
