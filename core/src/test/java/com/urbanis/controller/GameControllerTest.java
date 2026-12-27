@@ -151,6 +151,18 @@ class GameControllerTest {
     }
 
     @Test
+    void theMouseWheelZoomsTheMap() {
+        Assertions.assertTrue(controller.scrolled(0f, 1f));
+        Assertions.assertEquals(1.1f, mapView.getCamera().zoom, 0.001f);
+
+        Assertions.assertTrue(controller.scrolled(0f, -1f));
+        Assertions.assertEquals(1f, mapView.getCamera().zoom, 0.001f);
+
+        Assertions.assertFalse(controller.scrolled(1f, 0f));
+        Assertions.assertEquals(1f, mapView.getCamera().zoom, 0.001f);
+    }
+
+    @Test
     void f5SavesTheGameAndF9LoadsIt() {
         GridPoint2 cell = cellBehind(mapPoint);
         click(buttonPoint, Input.Buttons.LEFT);
